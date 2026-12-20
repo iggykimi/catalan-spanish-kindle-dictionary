@@ -1,7 +1,5 @@
 # Diccionario catalán → español para Kindle
 
-**[Descargar el diccionario y ver la instalación](https://iggykimi.github.io/catalan-spanish-kindle-dictionary/)**
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/lookup-dark.svg">
