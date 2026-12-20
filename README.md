@@ -1,4 +1,4 @@
-# Diccionario catalán → español para Kindle
+# Diccionario catalán-español gratis para Kindle
 
 <p align="center">
   <picture>
@@ -17,7 +17,9 @@
   <img src="https://img.shields.io/badge/catal%C3%A0%E2%86%92espa%C3%B1ol-54.578_lemas-green">
 </p>
 
-Diccionario bilingüe catalán → español nativo para Amazon Kindle. Más de 54.000 lemas y un millón de formas reconocibles: conjugaciones verbales completas, plurales, femeninos y apóstrofes (`l'amic`, `s'ha`, `d'ull`) resueltos automáticamente hacia su lema. Gratuito, sin DRM y sin registro.
+Mantén pulsada una palabra en un libro en catalán para ver su traducción al español sin salir de la lectura. Si pulsas *vaig*, por ejemplo, el Kindle busca *anar* y muestra *ir*. El diccionario incluye 54.578 entradas y reconoce conjugaciones, plurales y formas con apóstrofo como *l’amic*.
+
+**En català.** Diccionari català-castellà gratuït per a Kindle. Descarrega el fitxer MOBI i instal·la’l per USB.
 
 > **In English.** A free Catalan → Spanish dictionary for Kindle e-readers: 54,578 headwords and about 1.1 million inflected forms, so a long-press on any conjugated verb, plural or apostrophe contraction (`l'amic`, `s'ha`) lands on the right entry. A Python pipeline merges three open sources (FreeDict, Softcatalà, Apertium), generates the inflections and checks the Kindle dictionary format after every build. Coverage is measured token by token on real books ([method](docs/validacion.md)).
 
