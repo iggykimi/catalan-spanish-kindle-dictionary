@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure how much Catalan text the dictionary resolves, token by token.
 
-Reads either a compiled .mobi or the tabfile written by build.py --stage text.
+Reads either a compiled .mobi or the tabfile written by build.py.
 The corpora are only measured, never copied into the dictionary; download them
 with `python fetch.py --evaluation`.
 

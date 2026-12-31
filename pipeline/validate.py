@@ -136,7 +136,7 @@ def check(mobi_path: pathlib.Path, tabfile: pathlib.Path) -> bool:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mobi", type=pathlib.Path)
-    ap.add_argument("expected", type=pathlib.Path, help="tabfile written by build.py --stage text")
+    ap.add_argument("expected", type=pathlib.Path, help="tabfile written by build.py")
     args = ap.parse_args()
     sys.exit(0 if check(args.mobi, args.expected) else 1)
 

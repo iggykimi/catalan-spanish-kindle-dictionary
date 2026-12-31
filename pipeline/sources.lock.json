@@ -74,5 +74,16 @@
       "url": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/ca/ca_50k.txt",
       "sha256": "3140bdce43ae1cd40b2dfa2ec1291f4917f477ff7d0573e4b77c6f1bc1d3ffad"
     }
+  },
+  "compiler": {
+    "kindling": {
+      "version": "0.46.4",
+      "licence": "MIT",
+      "url": "https://github.com/open-greek/kindling/releases/tag/v0.46.4",
+      "sha256": {
+        "kindling-cli-windows.exe": "0e39f01e2897556b481f501ee690f6c36ac245c6dd2f45e700890882dc1f2e53",
+        "kindling-cli-linux": "3970ad32a5b2291d021d8130a8b6c097ae6eba202533f878fd00c00d7203a77e"
+      }
+    }
   }
 }

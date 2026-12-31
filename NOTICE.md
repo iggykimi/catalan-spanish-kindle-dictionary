@@ -30,8 +30,8 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 
 ## 5. Herramientas de compilación (no redistribuidas)
 
-- **pyglossary** — https://github.com/ilius/pyglossary — GPL-3.0. Se instala por pip; no se incluye en este repo.
-- **Amazon KindleGen v2.9** — herramienta propietaria de Amazon usada solo localmente para compilar el `.mobi`. **No se redistribuye** con este proyecto: cada usuario debe descargarla por su cuenta. Este proyecto no está afiliado a Amazon.
+- **kindling 0.46.4** — https://github.com/open-greek/kindling — MIT. Compila el `.mobi`; no se incluye en este repo.
+- **Amazon KindleGen v2.9** y **pyglossary** (GPL-3.0) — se usaron para compilar la v1.0.0 publicada. Este proyecto no está afiliado a Amazon.
 
 ## 6. Imágenes
 

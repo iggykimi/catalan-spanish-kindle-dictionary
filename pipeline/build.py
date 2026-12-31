@@ -10,13 +10,12 @@ Pipeline stages:
   6. elisions     - apostrophe clitic variants per part of speech
   7. accents      - the same forms typed without accents
   8. merge        - one entry per form, with every word it can belong to
-  9. mobi         - compile with kindlegen, then validate the compiled file
+  9. mobi         - compile with kindling, then validate the compiled file
 
 Usage:
   python fetch.py                     # once: download and verify the sources
-  python build.py --stage text        # stages 1-8, no compiler needed
-  python build.py --kindlegen PATH    # full pipeline
-  python build.py --stage mobi --kindlegen PATH
+  python build.py                     # stages 1-8, as a text file
+  python build.py --kindling PATH     # all of them
 """
 
 from __future__ import annotations
@@ -26,14 +25,13 @@ import collections
 import html
 import pathlib
 import re
-import shutil
-import subprocess
 import sys
 import tarfile
 import unicodedata
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 
+import book
 import merge
 import validate
 from fetch import DEFAULT_WORK, source_path
@@ -42,8 +40,6 @@ from mobi import Entry
 
 VERSION = "1.1.0-dev"
 DICT_TITLE = f"Catala-Espanyol Kindle Dictionary v{VERSION}"
-BOOK_ID = "catalan-spanish-kindle-dictionary"
-SOURCE_LANG, TARGET_LANG = "ca", "es"
 
 VOWELS = set("aeiouàáèéíìòóúüïAEIOUÀÁÈÉÍÌÒÓÚÜÏhH")
 VERB_ELISIONS = ("l'", "d'", "n'", "s'", "m'", "t'")
@@ -306,65 +302,15 @@ def drop_repeated_forms(entries: list[Word]) -> None:
     print(f"[forms] {len(entries)} entries, {sum(len(e.forms) for e in entries)} forms")
 
 
-# --- Stage 8: compile ----------------------------------------------------------
+# --- Output ----------------------------------------------------------
 def write_tabfile(entries: list[Entry], path: pathlib.Path) -> None:
-    """One line per entry, `headword|form|form<TAB>html`, escaped as pyglossary expects."""
+    """One line per entry, `headword|form|form<TAB>html`; the reference the .mobi is checked against."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         for entry in entries:
             text = entry.body.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t")
             fh.write("|".join([entry.headword, *entry.forms]) + "\t" + text + "\n")
     print(f"[tabfile] wrote {path.name} ({path.stat().st_size:,} bytes)")
-
-
-def run_pyglossary(src: pathlib.Path, dst_dir: pathlib.Path) -> pathlib.Path:
-    if dst_dir.exists():
-        shutil.rmtree(dst_dir)
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pyglossary",
-            str(src),
-            str(dst_dir),
-            "--read-format=Tabfile",
-            "--write-format=Mobi",
-            "--source-lang",
-            SOURCE_LANG,
-            "--target-lang",
-            TARGET_LANG,
-            "--no-interactive",
-        ],
-        check=True,
-    )
-    return dst_dir / "OEBPS"
-
-
-def patch_opf(oebps: pathlib.Path) -> None:
-    opf = oebps / "content.opf"
-    txt = opf.read_text(encoding="utf-8")
-    txt = re.sub(r"<dc:Title>.*?</dc:Title>", f"<dc:Title>{DICT_TITLE}</dc:Title>", txt, flags=re.S)
-    # pyglossary writes a random identifier, which would make every build differ
-    txt = re.sub(r'(<dc:Identifier id="uid">).*?(</dc:Identifier>)', rf"\g<1>{BOOK_ID}\g<2>", txt)
-    with open(opf, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(txt)
-
-
-def run_kindlegen(kindlegen: pathlib.Path, oebps: pathlib.Path, out: pathlib.Path) -> None:
-    proc = subprocess.run(
-        [str(kindlegen), str(oebps / "content.opf"), "-gen_ff_mobi7", "-dont_append_source", "-o", out.name],
-        cwd=str(oebps.parent),
-        capture_output=True,
-        text=True,
-    )
-    # kindlegen writes -o next to the source .opf, and exits 1 when it compiles with
-    # warnings. Some of those warnings mean lost data: validate.py decides on the result.
-    produced = oebps / out.name
-    if proc.returncode not in (0, 1) or not produced.exists():
-        print(proc.stdout[-3000:])
-        sys.exit(f"kindlegen failed with exit code {proc.returncode}")
-    shutil.move(str(produced), str(out))
-    print(f"[kindlegen] built {out} (exit {proc.returncode})")
 
 
 # --- Main -----------------------------------------------------------------------
@@ -388,29 +334,24 @@ def generate(work: pathlib.Path) -> list[Entry]:
     return merged
 
 
-def compile_mobi(kindlegen: pathlib.Path, tabfile: pathlib.Path, out: pathlib.Path) -> None:
-    oebps = run_pyglossary(tabfile, out.parent / "build")
-    patch_opf(oebps)
-    run_kindlegen(kindlegen, oebps, out)
-    if not validate.check(out, tabfile):
-        sys.exit(f"{out} is not fit to publish")
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stage", choices=["all", "text", "mobi"], default="all")
     ap.add_argument("--work", type=pathlib.Path, default=DEFAULT_WORK)
-    ap.add_argument("--kindlegen", type=pathlib.Path, help="path of the KindleGen 2.9 executable")
+    ap.add_argument(
+        "--kindling", type=pathlib.Path, help="path of the kindling-cli executable; omit it to skip stage 9"
+    )
     args = ap.parse_args()
-    if args.stage != "text" and not args.kindlegen:
-        ap.error("compiling needs --kindlegen; --stage text does not")
 
     out_dir = args.work / "out"
-    tabfile = out_dir / f"catalan-spanish-v{VERSION}.txt"
-    if args.stage != "mobi":
-        write_tabfile(generate(args.work), tabfile)
-    if args.stage != "text":
-        compile_mobi(args.kindlegen, tabfile, out_dir / f"catalan-spanish-dictionary-v{VERSION}.mobi")
+    text = out_dir / f"catalan-spanish-v{VERSION}.txt"
+    entries = generate(args.work)
+    write_tabfile(entries, text)
+    if args.kindling:
+        out = out_dir / f"catalan-spanish-dictionary-v{VERSION}.mobi"
+        opf = book.write_book(entries, out_dir / "book", DICT_TITLE)
+        book.compile_book(args.kindling, opf, out)
+        if not validate.check(out, text):
+            sys.exit(f"{out} is not fit to publish")
 
 
 if __name__ == "__main__":
