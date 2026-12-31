@@ -116,7 +116,7 @@ python coverage.py diccionario.mobi                  # cobertura sobre esos corp
 
 Los tests se ejecutan con `pip install -r pipeline/requirements-dev.txt` y `python -m pytest`. Todo lo generado queda en `pipeline/work/`, fuera de git.
 
-Requisitos: Python 3.10+, sin más dependencias, y un compilador. El pipeline está preparado para [kindling 0.46.4](https://github.com/open-greek/kindling/releases/tag/v0.46.4) (MIT), cuyo SHA-256 comprueba antes de ejecutarlo. Se compiló por primera vez el 31-12-2026, en el commit `8453f41`: 56.590 entradas, 1.380.819 formas y ninguna perdida al volver a leer el `.mobi` (32,5 MB). **Todavía no se ha probado en un Kindle real.** La v1.0.0 se compiló con KindleGen, que descarta sin fallar las formas de las palabras que tienen más de unas 255. El método es agnóstico al contenido: sirve para construir diccionarios para otros pares de idiomas combinando un StarDict bilingüe libre + un diccionario morfológico del idioma origen.
+Requisitos: Python 3.10+, sin más dependencias, y un compilador. El pipeline está preparado para [kindling 0.46.4](https://github.com/open-greek/kindling/releases/tag/v0.46.4) (MIT), cuyo SHA-256 comprueba antes de ejecutarlo. La v1.1.0 publicada tiene 65.608 entradas y 1.406.055 formas, sin ninguna perdida al volver a leer el `.mobi` (31,3 MB). **Todavía no se ha probado en un Kindle real.** La v1.0.0 se compiló con KindleGen, que descarta sin fallar las formas de las palabras que tienen más de unas 255. El método es agnóstico al contenido: sirve para construir diccionarios para otros pares de idiomas combinando un StarDict bilingüe libre + un diccionario morfológico del idioma origen.
 
 ## Preguntas frecuentes
 
