@@ -1,1 +1,1 @@
-pyglossary>=5.0
+pyglossary==5.6.0

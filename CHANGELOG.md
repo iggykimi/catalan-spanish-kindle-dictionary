@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado con [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+- Fuentes fijadas por versión y SHA-256 (`pipeline/sources.lock.json`) y descarga verificada (`pipeline/fetch.py`).
+- `pipeline/validate.py`: lee el `.mobi` compilado y falla si falta alguna entrada, definición o forma. Con la v1.0.0 publicada detecta 1.697 entradas que perdieron todas sus formas al compilar (*anar*, *estar*, *obrir*…).
+- `pipeline/coverage.py`: mide la cobertura sobre corpus públicos, del texto generado o del `.mobi`.
+
+### Cambiado
+- El pipeline funciona desde un clon limpio, sin rutas fijas, y da siempre el mismo resultado.
+
 ## [1.0.0] - 2026-08-25
 
 Primera versión pública.

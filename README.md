@@ -84,16 +84,22 @@ Los fallos en clásicos corresponden a ortografía anterior a Fabra (`ab`, `y`, 
 
 ## Para desarrolladores
 
-Todo el proceso está automatizado en [`pipeline/build.py`](pipeline/build.py): cruza las fuentes, genera las variantes morfológicas y compila el `.mobi` verificando el formato diccionario (EXTH `REF008000`, ca→es) tras cada build.
+Todo el proceso está automatizado en [`pipeline/build.py`](pipeline/build.py): cruza las fuentes, genera las variantes morfológicas, compila el `.mobi` y lo vuelve a leer para comprobar que no se ha perdido nada. Las fuentes están fijadas por versión y SHA-256 en [`pipeline/sources.lock.json`](pipeline/sources.lock.json).
 
 ```bash
 cd pipeline
 pip install -r requirements.txt
-python build.py                # pipeline completo (~5 min)
-python build.py --stage mobi   # solo recompilar
+python fetch.py                                      # descarga y verifica las fuentes
+python build.py --stage text                         # genera el diccionario sin compilar
+python build.py --kindlegen RUTA/kindlegen.exe       # genera, compila y valida
+python validate.py diccionario.mobi work/out/*.txt   # compara un .mobi con su texto de origen
+python fetch.py --evaluation                         # corpus públicos para medir
+python coverage.py diccionario.mobi                  # cobertura sobre esos corpus
 ```
 
-Requisitos: Python 3.10+, pyglossary, y el binario [KindleGen v2.9](https://www.amazon.com/gp/feature.html?docId=1000765211) colocado en la ruta indicada al inicio del script (no se redistribuye por su licencia). El método es agnóstico al contenido: sirve para construir diccionarios para otros pares de idiomas combinando un StarDict bilingüe libre + un diccionario morfológico del idioma origen.
+Los tests se ejecutan con `pip install -r pipeline/requirements-dev.txt` y `python -m pytest`. Todo lo generado queda en `pipeline/work/`, fuera de git.
+
+Requisitos: Python 3.10+, pyglossary, y el binario [KindleGen v2.9](https://www.amazon.com/gp/feature.html?docId=1000765211) para compilar (no se redistribuye por su licencia). El método es agnóstico al contenido: sirve para construir diccionarios para otros pares de idiomas combinando un StarDict bilingüe libre + un diccionario morfológico del idioma origen.
 
 ## Preguntas frecuentes
 

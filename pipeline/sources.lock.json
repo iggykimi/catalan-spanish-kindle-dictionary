@@ -1,0 +1,78 @@
+{
+  "sources": {
+    "freedict": {
+      "version": "2025.11.23",
+      "licence": "CC BY-SA 3.0",
+      "url": "https://download.freedict.org/dictionaries/cat-spa/2025.11.23/freedict-cat-spa-2025.11.23.stardict.tar.xz",
+      "sha256": "222c44c2b4a53cd379e44c80ce7450fa392f748a529ca12b17a22bdbd2caf6d7"
+    },
+    "softcatala": {
+      "version": "8325c24044261b78c01749886b98b456e3649283",
+      "licence": "LGPL-2.1 OR GPL-2.0",
+      "url": "https://raw.githubusercontent.com/Softcatala/catalan-dict-tools/8325c24044261b78c01749886b98b456e3649283/resultats/lt/diccionari.txt",
+      "sha256": "f4d41a0bf70ec75863d9269286822f8bd066b1ed03f4e2312d012f213f14c09c"
+    },
+    "apertium": {
+      "version": "7635fe703b25455efc38e3c22a35b0f9af2a8790",
+      "licence": "GPL-2.0",
+      "url": "https://raw.githubusercontent.com/apertium/apertium-spa-cat/7635fe703b25455efc38e3c22a35b0f9af2a8790/apertium-spa-cat.spa-cat.metadix",
+      "sha256": "eb2ea6bf3c8883305eb11671910436a1e66fe6df3764852845998392bc70fb86"
+    }
+  },
+  "evaluation": {
+    "tom-sawyer": {
+      "version": "Project Gutenberg 30890",
+      "licence": "public domain in the US",
+      "url": "https://www.gutenberg.org/cache/epub/30890/pg30890.txt",
+      "sha256": "2474a896370e97f5ff94da06de2e16529cdf50b86e3a7a1258dffd483f0ab810"
+    },
+    "creacio-eva": {
+      "version": "Project Gutenberg 17219",
+      "licence": "public domain in the US",
+      "url": "https://www.gutenberg.org/cache/epub/17219/pg17219.txt",
+      "sha256": "edd1ce4b195ae7a86fb597a15545c70bf075497ac74d263cbd8d41433e31d303"
+    },
+    "tres-anglesos": {
+      "version": "Project Gutenberg 26502",
+      "licence": "public domain in the US",
+      "url": "https://www.gutenberg.org/cache/epub/26502/pg26502.txt",
+      "sha256": "5ea5a425ce3e0a0c357a2f34888be9e7026f7e77d215ea047864196641ad2ea0"
+    },
+    "vell-cavaller": {
+      "version": "Project Gutenberg 32691",
+      "licence": "public domain in the US",
+      "url": "https://www.gutenberg.org/cache/epub/32691/pg32691.txt",
+      "sha256": "41a3a4db6a82f03d7209218c4f157f9c3178839825884ccbc81b28ea4aa3e0c3"
+    },
+    "auca": {
+      "version": "Project Gutenberg 56856",
+      "licence": "public domain in the US",
+      "url": "https://www.gutenberg.org/cache/epub/56856/pg56856.txt",
+      "sha256": "f948de26fe505b90d42a67a0098191b3475a741b567f424429f151a4c091854d"
+    },
+    "ancora-train": {
+      "version": "f232d0a2a8911456ea0c08c6f6f72a00a2ec619a",
+      "licence": "CC BY 4.0",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Catalan-AnCora/f232d0a2a8911456ea0c08c6f6f72a00a2ec619a/ca_ancora-ud-train.conllu",
+      "sha256": "35d804f56173c1a4609282d5f9ebc278203c43480aa624fd71fe50b69dec3255"
+    },
+    "ancora-dev": {
+      "version": "f232d0a2a8911456ea0c08c6f6f72a00a2ec619a",
+      "licence": "CC BY 4.0",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Catalan-AnCora/f232d0a2a8911456ea0c08c6f6f72a00a2ec619a/ca_ancora-ud-dev.conllu",
+      "sha256": "ecc3a7b501a93020957d74d1fcf57b0bfa972d0ec7f6d423f13d7bc3a640a2f4"
+    },
+    "ancora-test": {
+      "version": "f232d0a2a8911456ea0c08c6f6f72a00a2ec619a",
+      "licence": "CC BY 4.0",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Catalan-AnCora/f232d0a2a8911456ea0c08c6f6f72a00a2ec619a/ca_ancora-ud-test.conllu",
+      "sha256": "5f8d0ad5053cc855c658710cefc003d583f63e40f9c712a48c90f8be1d57dc2c"
+    },
+    "opensubtitles": {
+      "version": "525f9b560de45753a5ea01069454e72e9aa541c6",
+      "licence": "CC BY-SA 4.0",
+      "url": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/ca/ca_50k.txt",
+      "sha256": "3140bdce43ae1cd40b2dfa2ec1291f4917f477ff7d0573e4b77c6f1bc1d3ffad"
+    }
+  }
+}

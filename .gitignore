@@ -12,3 +12,7 @@ kindlegen/
 __pycache__/
 *.pyc
 .venv/
+
+# sources, corpora and builds
+pipeline/work/
+.pytest_cache/

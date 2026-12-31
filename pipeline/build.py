@@ -3,41 +3,40 @@
 
 Pipeline stages:
   1. morphology   - load lemma->forms map from the Softcatala dictionary
-  2. base         - FreeDict cat-spa StarDict -> tabfile
+  2. base         - read the FreeDict cat-spa StarDict
   3. inflections  - attach Softcatala inflected forms as lookup variants
   4. elisions     - apostrophe clitic variants per part of speech
   5. accents      - bidirectional accented/unaccented pairs
   6. supplements  - contractions, weak pronouns, gap-filling lemmas
   7. apertium     - merge filtered Apertium spa-cat bilingual pairs
-  8. mobi         - compile with kindlegen and stamp version metadata
+  8. mobi         - compile with kindlegen, then validate the compiled file
 
 Usage:
-  python build.py            # full pipeline
-  python build.py --stage mobi
+  python fetch.py                     # once: download and verify the sources
+  python build.py --stage text        # stages 1-7, no compiler needed
+  python build.py --kindlegen PATH    # full pipeline
+  python build.py --stage mobi --kindlegen PATH
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
+import gzip
 import pathlib
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 
-# Configuration - adjust paths to your machine
-WORK = pathlib.Path(r"C:\tmp\kindle-ca")
-OUT_DIR = WORK / "release"
+import validate
+from fetch import DEFAULT_WORK, source_path
 
-FREEDICT_TABFILE = WORK / "cat-spa.txt"
-SOFTCATALA_DICT = WORK / "diccionari.txt"
-APERTIUM_METADIX = WORK / "apertium-spa-cat.metadix"
-KINDLEGEN = WORK / "kindlegen" / "kindlegen.exe"
-
-VERSION = "1.0.0"
+VERSION = "1.1.0-dev"
 DICT_TITLE = f"Catala-Espanyol Kindle Dictionary v{VERSION}"
+BOOK_ID = "catalan-spanish-kindle-dictionary"
 SOURCE_LANG, TARGET_LANG = "ca", "es"
 
 VOWELS = set("aeiouàáèéíìòóúüïAEIOUÀÁÈÉÍÌÒÓÚÜÏhH")
@@ -61,10 +60,10 @@ def grammar(tag: str, text: str) -> str:
 
 
 # --- Stage 1: morphology -----------------------------------------------------
-def load_morphology() -> tuple[dict[str, set[str]], set[str]]:
-    print("[morphology] loading", SOFTCATALA_DICT.name)
+def load_morphology(path: pathlib.Path) -> tuple[dict[str, set[str]], set[str]]:
+    print("[morphology] loading", path.name)
     lemma_forms: dict[str, set[str]] = collections.defaultdict(set)
-    with open(SOFTCATALA_DICT, encoding="utf-8", errors="ignore") as fh:
+    with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             parts = line.split()
             if len(parts) >= 2 and "'" not in parts[0] and 1 < len(parts[0]) <= 25:
@@ -77,15 +76,19 @@ def load_morphology() -> tuple[dict[str, set[str]], set[str]]:
 
 
 # --- Stage 2: base bilingual -------------------------------------------------
-def load_base_tabfile() -> list[list]:
-    print("[base] loading", FREEDICT_TABFILE.name)
+def load_base(path: pathlib.Path) -> list[list]:
+    print("[base] loading", path.name)
+    with tarfile.open(path) as tar:
+        members = {pathlib.PurePosixPath(m.name).name: m for m in tar.getmembers() if m.isfile()}
+        index = gzip.decompress(tar.extractfile(members["cat-spa.idx.gz"]).read())
+        text = tar.extractfile(members["cat-spa.dict"]).read()
     entries = []
-    for line in FREEDICT_TABFILE.read_text(encoding="utf-8").splitlines():
-        if "\t" not in line or line.startswith("##"):
-            continue
-        head, defi = line.split("\t", 1)
-        parts = head.split("|")
-        entries.append([parts[0], parts[1:], defi])
+    at = 0
+    while at < len(index):
+        end = index.index(b"\0", at)
+        offset, size = struct.unpack_from(">2I", index, end + 1)
+        entries.append([index[at:end].decode("utf-8"), [], text[offset : offset + size].decode("utf-8")])
+        at = end + 9
     print(f"[base] {len(entries)} entries")
     return entries
 
@@ -124,7 +127,6 @@ def apply_elisions(entries: list[list]) -> int:
         by_prefix: dict[str, list[str]] = collections.defaultdict(list)
         seen: set[str] = set()
         for form in all_forms:
-            fl = form.lower()
             if not form or "'" in form or len(form) > 14 or form[0] not in VOWELS:
                 continue
             for p in prefixes:
@@ -179,7 +181,7 @@ def apply_accents(entries: list[list], soft_forms: set[str]) -> None:
                 if sa not in exist:
                     extra.add(sa)
             else:
-                for cand in strip_map.get(fl, ()):
+                for cand in sorted(strip_map.get(fl, ())):  # sorted: set order changes per run
                     extra.add(cand)
                     if len(extra) >= 12:
                         break
@@ -258,9 +260,11 @@ def parse_apertium(metadix_text: str) -> list[tuple[str, list[str], str]]:
     return pairs
 
 
-def apply_apertium(entries: list[list], lemma_forms: dict[str, set[str]], soft_forms: set[str]) -> None:
-    print("[apertium] parsing", APERTIUM_METADIX.name)
-    pairs = parse_apertium(APERTIUM_METADIX.read_text(encoding="utf-8", errors="ignore"))
+def apply_apertium(
+    entries: list[list], path: pathlib.Path, lemma_forms: dict[str, set[str]], soft_forms: set[str]
+) -> None:
+    print("[apertium] parsing", path.name)
+    pairs = parse_apertium(path.read_text(encoding="utf-8", errors="ignore"))
     heads = {e[0].lower() for e in entries}
     added = 0
     seen: set[str] = set()
@@ -282,23 +286,23 @@ def apply_apertium(entries: list[list], lemma_forms: dict[str, set[str]], soft_f
 
 # --- Stage 8: compile ----------------------------------------------------------
 def write_tabfile(entries: list[list], path: pathlib.Path) -> None:
-    lines = []
-    for head, variants, defi in entries:
-        hp = head + ("|" + "|".join(variants) if variants else "")
-        lines.append(hp + "\t" + defi)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    """One line per entry, `headword|form|form<TAB>html`, escaped as pyglossary expects."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        for head, variants, defi in entries:
+            text = defi.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t")
+            fh.write("|".join([head, *variants]) + "\t" + text + "\n")
     print(f"[tabfile] wrote {path.name} ({path.stat().st_size:,} bytes)")
 
 
 def run_pyglossary(src: pathlib.Path, dst_dir: pathlib.Path) -> pathlib.Path:
     if dst_dir.exists():
         shutil.rmtree(dst_dir)
-    pygl = shutil.which("pyglossary")
-    if not pygl:
-        sys.exit("pyglossary not found on PATH (pip install pyglossary)")
     subprocess.run(
         [
-            pygl,
+            sys.executable,
+            "-m",
+            "pyglossary",
             str(src),
             str(dst_dir),
             "--read-format=Tabfile",
@@ -318,102 +322,64 @@ def patch_opf(oebps: pathlib.Path) -> None:
     opf = oebps / "content.opf"
     txt = opf.read_text(encoding="utf-8")
     txt = re.sub(r"<dc:Title>.*?</dc:Title>", f"<dc:Title>{DICT_TITLE}</dc:Title>", txt, flags=re.S)
-    opf.write_text(txt, encoding="utf-8")
+    # pyglossary writes a random identifier, which would make every build differ
+    txt = re.sub(r'(<dc:Identifier id="uid">).*?(</dc:Identifier>)', rf"\g<1>{BOOK_ID}\g<2>", txt)
+    with open(opf, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(txt)
 
 
-def run_kindlegen(oebps: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
-    if not KINDLEGEN.exists():
-        sys.exit(
-            "kindlegen.exe not found. Download Amazon KindleGen v2.9 "
-            "(search 'kindlegen_win32_v2_9 archive.org') and place it at "
-            f"{KINDLEGEN}"
-        )
+def run_kindlegen(kindlegen: pathlib.Path, oebps: pathlib.Path, out: pathlib.Path) -> None:
     proc = subprocess.run(
-        [str(KINDLEGEN), str(oebps / "content.opf"), "-gen_ff_mobi7", "-dont_append_source", "-o", out.name],
+        [str(kindlegen), str(oebps / "content.opf"), "-gen_ff_mobi7", "-dont_append_source", "-o", out.name],
         cwd=str(oebps.parent),
         capture_output=True,
         text=True,
     )
-    # kindlegen exits 1 when it compiles with warnings; only fail if no output
-    if proc.returncode not in (0, 1):
+    # kindlegen writes -o next to the source .opf, and exits 1 when it compiles with
+    # warnings. Some of those warnings mean lost data: validate.py decides on the result.
+    produced = oebps / out.name
+    if proc.returncode not in (0, 1) or not produced.exists():
         print(proc.stdout[-3000:])
         sys.exit(f"kindlegen failed with exit code {proc.returncode}")
-    # kindlegen writes -o next to the source .opf
-    produced = oebps / out.name
-    if not produced.exists():
-        print(proc.stdout[-3000:])
-        sys.exit("kindlegen produced no output file")
-    if produced != out:
-        shutil.move(str(produced), str(out))
-    print(f"[kindlegen] built {out} (exit {proc.returncode}: warnings ok)")
-    return out
-
-
-def verify_mobi(path: pathlib.Path) -> dict[str, str]:
-    data = path.read_bytes()
-    exth_off = next(m.start() for m in re.finditer(b"EXTH", data))
-    count = struct.unpack(">I", data[exth_off + 8 : exth_off + 12])[0]
-    off = exth_off + 12
-    fields: dict[int, str] = {}
-    for _ in range(count):
-        rtype = struct.unpack(">I", data[off : off + 4])[0]
-        rlen = struct.unpack(">I", data[off + 4 : off + 8])[0]
-        if rtype in (105, 110, 524, 531, 532):
-            fields[rtype] = data[off + 8 : off + rlen].decode("utf-8", "ignore")[:20]
-        off += rlen
-    assert fields.get(110) == "REF008000", "missing dictionary flag REF008000"
-    assert fields.get(524) == SOURCE_LANG and fields.get(532) == TARGET_LANG, "wrong languages"
-    print(f"[verify] EXTH OK: {fields}")
-    return {str(k): v for k, v in fields.items()}
+    shutil.move(str(produced), str(out))
+    print(f"[kindlegen] built {out} (exit {proc.returncode})")
 
 
 # --- Main -----------------------------------------------------------------------
-STAGES = {}
-
-
-def stage(name):
-    def deco(fn):
-        STAGES[name] = fn
-        return fn
-
-    return deco
-
-
-@stage("all")
-def build_all(args: argparse.Namespace) -> None:
-    lemma_forms, soft_forms = load_morphology()
-    entries = load_base_tabfile()
+def generate(work: pathlib.Path) -> list[list]:
+    lemma_forms, soft_forms = load_morphology(source_path(work, "softcatala"))
+    entries = load_base(source_path(work, "freedict"))
     apply_inflections(entries, lemma_forms)
     apply_elisions(entries)
     apply_accents(entries, soft_forms)
     apply_supplement(entries, lemma_forms)
-    apply_apertium(entries, lemma_forms, soft_forms)
+    apply_apertium(entries, source_path(work, "apertium"), lemma_forms, soft_forms)
+    return entries
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    tab = OUT_DIR / f"catalan-spanish-v{VERSION}.txt"
-    write_tabfile(entries, tab)
-    oebps = run_pyglossary(tab, OUT_DIR / "build")
+
+def compile_mobi(kindlegen: pathlib.Path, tabfile: pathlib.Path, out: pathlib.Path) -> None:
+    oebps = run_pyglossary(tabfile, out.parent / "build")
     patch_opf(oebps)
-    out = OUT_DIR / f"catalan-spanish-dictionary-v{VERSION}.mobi"
-    run_kindlegen(oebps, out)
-    verify_mobi(out)
-
-
-@stage("mobi")
-def build_mobi_only(args: argparse.Namespace) -> None:
-    src = OUT_DIR / f"catalan-spanish-v{VERSION}.txt"
-    oebps = run_pyglossary(src, OUT_DIR / "build")
-    patch_opf(oebps)
-    out = OUT_DIR / f"catalan-spanish-dictionary-v{VERSION}.mobi"
-    run_kindlegen(oebps, out)
-    verify_mobi(out)
+    run_kindlegen(kindlegen, oebps, out)
+    if not validate.check(out, tabfile):
+        sys.exit(f"{out} is not fit to publish")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--stage", choices=[*STAGES], default="all")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--stage", choices=["all", "text", "mobi"], default="all")
+    ap.add_argument("--work", type=pathlib.Path, default=DEFAULT_WORK)
+    ap.add_argument("--kindlegen", type=pathlib.Path, help="path of the KindleGen 2.9 executable")
     args = ap.parse_args()
-    STAGES[args.stage](args)
+    if args.stage != "text" and not args.kindlegen:
+        ap.error("compiling needs --kindlegen; --stage text does not")
+
+    out_dir = args.work / "out"
+    tabfile = out_dir / f"catalan-spanish-v{VERSION}.txt"
+    if args.stage != "mobi":
+        write_tabfile(generate(args.work), tabfile)
+    if args.stage != "text":
+        compile_mobi(args.kindlegen, tabfile, out_dir / f"catalan-spanish-dictionary-v{VERSION}.mobi")
 
 
 if __name__ == "__main__":
