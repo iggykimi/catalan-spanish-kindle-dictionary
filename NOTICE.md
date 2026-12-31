@@ -41,4 +41,4 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 
 ## Suplemento manual
 
-`pipeline/data/supplement.tsv` (contracciones, pronombres débiles y lemas puntuales) y `pipeline/data/vocabulary.tsv` (369 filas de vocabulario, sentidos y marcas regionales) son texto propio, escrito para este proyecto, y se publican bajo la misma GPL-3.0. No contienen definiciones copiadas de otros diccionarios.
+`pipeline/data/supplement.tsv` (contracciones, pronombres débiles y lemas puntuales) y `pipeline/data/vocabulary.tsv` (368 filas de vocabulario, sentidos y marcas regionales) son texto propio, escrito para este proyecto, y se publican bajo la misma GPL-3.0. No contienen definiciones copiadas de otros diccionarios.

@@ -116,11 +116,11 @@ def merge(words: list[Word], tags_of: TagsOf, priority: dict[str, tuple[str, str
 
 def _rank(lemma: str, block: Block, is_own: bool, yields: bool, first: tuple[str, str] | None) -> int:
     """Reading order inside an entry. Sorting is stable, so ties keep the source order."""
-    if block.place:
-        return -1 if block.place == "first" else LAST
+    if block.place == "first":
+        return -1
     if first and lemma == first[0] and first[1] in ("", block.kind):
         return 0
-    if yields:
+    if yields or block.place == "last":
         return LAST
     if is_own:
         # Verbs before the noun made from them (el poder) and function words before the noun
