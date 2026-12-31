@@ -4,11 +4,11 @@
 Pipeline stages:
   1. morphology   - load lemma->forms map from the Softcatala dictionary
   2. base         - read the FreeDict cat-spa StarDict
-  3. inflections  - attach Softcatala inflected forms as lookup variants
-  4. elisions     - apostrophe clitic variants per part of speech
-  5. accents      - bidirectional accented/unaccented pairs
-  6. supplements  - contractions, weak pronouns, gap-filling lemmas
-  7. apertium     - merge filtered Apertium spa-cat bilingual pairs
+  3. supplements  - contractions, weak pronouns, gap-filling lemmas
+  4. apertium     - add the Apertium spa-cat pairs the base lacks
+  5. inflections  - attach Softcatala inflected forms as lookup variants
+  6. elisions     - apostrophe clitic variants per part of speech
+  7. accents      - the same forms typed without accents
   8. mobi         - compile with kindlegen, then validate the compiled file
 
 Usage:
@@ -30,9 +30,12 @@ import struct
 import subprocess
 import sys
 import tarfile
+import unicodedata
+from dataclasses import dataclass
 
 import validate
 from fetch import DEFAULT_WORK, source_path
+from mobi import Entry
 
 VERSION = "1.1.0-dev"
 DICT_TITLE = f"Catala-Espanyol Kindle Dictionary v{VERSION}"
@@ -40,8 +43,12 @@ BOOK_ID = "catalan-spanish-kindle-dictionary"
 SOURCE_LANG, TARGET_LANG = "ca", "es"
 
 VOWELS = set("aeiouàáèéíìòóúüïAEIOUÀÁÈÉÍÌÒÓÚÜÏhH")
-VERB_ELISIONS = ["l'", "d'", "n'", "s'", "m'", "t'"]
-NOUN_ELISIONS = ["l'", "d'", "n'"]
+VERB_ELISIONS = ("l'", "d'", "n'", "s'", "m'", "t'")
+SINGULAR_ELISIONS = ("l'", "d'")
+# n'Antoni (personal article) and, in old prose, n'el, n'aquell (en el, en aquell)
+NAME_ELISIONS = ("l'", "d'", "n'")
+PLURAL_ELISIONS = ("d'",)
+# Apertium parts of speech that are used, and how they are shown
 POS_LABEL = {
     "n": "nom",
     "adj": "adjectiu",
@@ -51,8 +58,16 @@ POS_LABEL = {
     "vbhaver": "verb",
     "adv": "adverbi",
     "preadv": "adverbi",
+    "prn": "pronom",
+    "rel": "pronom relatiu",
+    "det": "determinant",
+    "num": "numeral",
+    "pr": "preposició",
+    "cnjadv": "conjunció",
+    "cnjcoo": "conjunció",
+    "cnjsub": "conjunció",
+    "ij": "interjecció",
 }
-CONTENT_POS = set(POS_LABEL)
 
 
 def grammar(tag: str, text: str) -> str:
@@ -60,23 +75,34 @@ def grammar(tag: str, text: str) -> str:
 
 
 # --- Stage 1: morphology -----------------------------------------------------
-def load_morphology(path: pathlib.Path) -> tuple[dict[str, set[str]], set[str]]:
+@dataclass
+class Morphology:
+    by_lemma: dict[str, dict[str, set[str]]]  # lemma -> form -> part-of-speech tags
+    words: set[str]
+
+    def forms(self, headword: str) -> dict[str, set[str]]:
+        lemma = headword.lower()
+        return self.by_lemma.get(lemma.removesuffix("-se")) or self.by_lemma.get(lemma) or {}
+
+
+def load_morphology(path: pathlib.Path) -> Morphology:
     print("[morphology] loading", path.name)
-    lemma_forms: dict[str, set[str]] = collections.defaultdict(set)
-    with open(path, encoding="utf-8", errors="ignore") as fh:
+    by_lemma: dict[str, dict[str, set[str]]] = collections.defaultdict(lambda: collections.defaultdict(set))
+    words = set()
+    with open(path, encoding="utf-8") as fh:
         for line in fh:
-            parts = line.split()
-            if len(parts) >= 2 and "'" not in parts[0] and 1 < len(parts[0]) <= 25:
-                lemma_forms[parts[1].lower()].add(parts[0])
-    forms = set()
-    for s in lemma_forms.values():
-        forms |= s
-    print(f"[morphology] {len(lemma_forms)} lemmas, {len(forms)} word forms")
-    return lemma_forms, forms
+            form, lemma, tag = line.split()
+            if "'" in form or len(form) < 2:
+                continue
+            # Homographs are numbered in the source: cas_1, nit_2
+            by_lemma[re.sub(r"_\d+$", "", lemma).lower()][form].add(tag)
+            words.add(form)
+    print(f"[morphology] {len(by_lemma)} lemmas, {len(words)} word forms")
+    return Morphology(by_lemma, words)
 
 
 # --- Stage 2: base bilingual -------------------------------------------------
-def load_base(path: pathlib.Path) -> list[list]:
+def load_base(path: pathlib.Path) -> list[Entry]:
     print("[base] loading", path.name)
     with tarfile.open(path) as tar:
         members = {pathlib.PurePosixPath(m.name).name: m for m in tar.getmembers() if m.isfile()}
@@ -87,112 +113,13 @@ def load_base(path: pathlib.Path) -> list[list]:
     while at < len(index):
         end = index.index(b"\0", at)
         offset, size = struct.unpack_from(">2I", index, end + 1)
-        entries.append([index[at:end].decode("utf-8"), [], text[offset : offset + size].decode("utf-8")])
+        entries.append(Entry(index[at:end].decode("utf-8"), [], text[offset : offset + size].decode("utf-8")))
         at = end + 9
     print(f"[base] {len(entries)} entries")
     return entries
 
 
-# --- Stage 3: inflection variants -------------------------------------------
-def apply_inflections(entries: list[list], lemma_forms: dict[str, set[str]]) -> None:
-    added = 0
-    for ent in entries:
-        head, variants, _ = ent
-        if " " in head or len(head) < 2:
-            continue
-        key = head[:-3].lower() if head.endswith("-se") else head.lower()
-        forms = lemma_forms.get(key) or lemma_forms.get(head.lower())
-        if not forms:
-            continue
-        exist = {f.lower() for f in [head] + variants}
-        extra = sorted(
-            f
-            for f in forms
-            if f.lower() != head.lower() and " " not in f and 1 < len(f) <= 25 and f.lower() not in exist
-        )[:400]
-        if extra:
-            ent[1] = variants + extra
-            added += len(extra)
-    print(f"[inflections] {added} variants")
-
-
-# --- Stage 4: apostrophe elisions --------------------------------------------
-def apply_elisions(entries: list[list]) -> int:
-    added = 0
-    for ent in entries:
-        head, variants, defi = ent
-        prefixes = VERB_ELISIONS if ">verb<" in defi else NOUN_ELISIONS
-        all_forms = [head] + variants
-        existing = {f.lower() for f in all_forms}
-        by_prefix: dict[str, list[str]] = collections.defaultdict(list)
-        seen: set[str] = set()
-        for form in all_forms:
-            if not form or "'" in form or len(form) > 14 or form[0] not in VOWELS:
-                continue
-            for p in prefixes:
-                cand = p + form
-                cl = cand.lower()
-                if cl not in existing and cl not in seen and len(cand) <= 25:
-                    seen.add(cl)
-                    by_prefix[p].append(cand)
-        fair: list[str] = []
-        while len(fair) < 400:
-            progressed = False
-            for p in VERB_ELISIONS:
-                bucket = by_prefix.get(p)
-                if bucket:
-                    fair.append(bucket.pop(0))
-                    progressed = True
-                    if len(fair) >= 400:
-                        break
-            if not progressed:
-                break
-        if fair:
-            ent[1] = variants + fair
-            added += len(fair)
-    print(f"[elisions] {added} variants")
-    return added
-
-
-# --- Stage 5: accents ---------------------------------------------------------
-def apply_accents(entries: list[list], soft_forms: set[str]) -> None:
-    import unicodedata
-
-    def strip_accents(s: str) -> str:
-        return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
-
-    strip_map: dict[str, set[str]] = {}
-    for w in soft_forms:
-        s = strip_accents(w)
-        if s != w:
-            strip_map.setdefault(s, set()).add(w)
-
-    added = 0
-    for head, variants, _ in entries:
-        forms = [head] + variants
-        exist = {f.lower() for f in forms}
-        extra: set[str] = set()
-        for form in forms:
-            if "'" in form or len(form) > 20 or len(form) < 3:
-                continue
-            fl = form.lower()
-            sa = strip_accents(fl)
-            if sa != fl:
-                if sa not in exist:
-                    extra.add(sa)
-            else:
-                for cand in sorted(strip_map.get(fl, ())):  # sorted: set order changes per run
-                    extra.add(cand)
-                    if len(extra) >= 12:
-                        break
-        extra = {e for e in extra if e.lower() not in exist}
-        if extra:
-            variants.extend(sorted(extra))
-            added += len(extra)
-    print(f"[accents] {added} variants")
-
-
-# --- Stage 6: manual supplement ----------------------------------------------
+# --- Stage 3: manual supplement ----------------------------------------------
 SUPPLEMENT = [
     ("hi", ["n'hi", "l'hi", "m'hi", "t'hi", "s'hi"], ("pronom", "(locatiu) allí, ahí; hi ha: hay")),
     ("ho", ["l'ho", "m'ho", "t'ho", "s'ho", "n'ho"], ("pronom", "(neutre) lo; ho sé: lo sé")),
@@ -201,7 +128,7 @@ SUPPLEMENT = [
     ("es", [], ("pronom", "se (reflexivo)")),
     ("ben", [], ("adverbi", "bien, muy")),
     ("prop", [], ("adverbi", "cerca; de prop: de cerca")),
-    ("sobte", ["sobtes"], ("nom masculí", "susto; de sobte: de repente")),
+    ("sobte", [], ("locució adverbial", "de sobte: de repente")),
     ("dintre", ["endintre"], ("adverbi", "dentro")),
     ("enmig", [], ("adverbi", "en medio (de)")),
     ("mas", ["masos", "masia", "masies"], ("nom masculí", "masía, casa de campo catalana")),
@@ -223,75 +150,126 @@ GAP_LEMMAS = {
 }
 
 
-def apply_supplement(entries: list[list], lemma_forms: dict[str, set[str]]) -> None:
-    heads = {e[0].lower() for e in entries}
+def apply_supplement(entries: list[Entry]) -> None:
+    by_head = {entry.headword.lower(): entry for entry in reversed(entries)}
     for head, variants, (tag, gloss) in SUPPLEMENT:
-        if head in heads:
-            continue
-        entries.append([head, list(variants), grammar(tag, gloss)])
+        if head in by_head:
+            by_head[head].forms.extend(variants)
+        else:
+            entries.append(Entry(head, list(variants), grammar(tag, gloss)))
     for lemma, (tag, gloss) in GAP_LEMMAS.items():
-        if lemma in heads:
-            continue
-        variants = sorted(f for f in lemma_forms.get(lemma, set()) if f.lower() != lemma)[:80]
-        entries.append([lemma, variants, grammar(tag, gloss)])
+        if lemma not in by_head:
+            entries.append(Entry(lemma, [], grammar(tag, gloss)))
     print(f"[supplement] total entries now {len(entries)}")
 
 
-# --- Stage 7: Apertium merge --------------------------------------------------
-def parse_apertium(metadix_text: str) -> list[tuple[str, list[str], str]]:
-    main = metadix_text[metadix_text.find('<section id="main"') :]
+# --- Stage 4: Apertium merge --------------------------------------------------
+def parse_apertium(metadix_text: str) -> list[tuple[str, list[str], str, bool]]:
+    """(Catalan, Catalan tags, Spanish, valid when translating from Catalan) per pair."""
+    main = re.sub(r"<!--.*?-->", "", metadix_text[metadix_text.find('<section id="main"') :], flags=re.S)
     pair_re = re.compile(r"<p>\s*<l>(.*?)</l>\s*<r>(.*?)</r>\s*</p>", re.S)
-    par_re = re.compile(r'<par n="[^"]*"\s*/?>')
-    tag_re = re.compile(r'<s n="([^"]+)"')
 
-    def side(txt: str) -> tuple[str, list[str]]:
-        cleaned = par_re.sub("", txt)
-        return re.sub(r"<[^>]+>", "", cleaned).strip(), tag_re.findall(cleaned)
+    def words(markup: str) -> str:
+        return " ".join(re.sub(r"<[^>]+>", "", re.sub(r"<b\s*/>", " ", markup)).split())
 
     pairs = []
-    for e in re.findall(r"<e[^>]*>(.*?)</e>", main, re.S):
-        m = pair_re.search(e)
-        if not m:
-            continue
-        spa_lem, _ = side(m.group(1))
-        cat_lem, cat_tags = side(m.group(2))
-        if spa_lem and cat_lem:
-            pairs.append((cat_lem, cat_tags, spa_lem))
+    for attributes, body in re.findall(r"<e\b([^>]*)>(.*?)</e>", main, re.S):
+        if match := pair_re.search(body):
+            spanish, catalan = words(match[1]), words(match[2])
+            if spanish and catalan:
+                tags = re.findall(r'<s n="([^"]+)"', match[2])
+                pairs.append((catalan, tags, spanish, 'r="LR"' not in attributes))
     return pairs
 
 
-def apply_apertium(
-    entries: list[list], path: pathlib.Path, lemma_forms: dict[str, set[str]], soft_forms: set[str]
-) -> None:
+def apply_apertium(entries: list[Entry], path: pathlib.Path, words: set[str]) -> None:
     print("[apertium] parsing", path.name)
-    pairs = parse_apertium(path.read_text(encoding="utf-8", errors="ignore"))
-    heads = {e[0].lower() for e in entries}
-    added = 0
-    seen: set[str] = set()
-    for cat_lem, cat_tags, spa_lem in pairs:
-        rl = cat_lem.lower()
-        pos = next((t for t in cat_tags if t in CONTENT_POS), None)
-        if not pos or not rl or rl in heads or rl in seen:
+    heads = {entry.headword.lower() for entry in entries}
+    # word -> label -> translations, each marked as valid from Catalan or not
+    found: dict[str, dict[str, dict[str, bool]]] = {}
+    for catalan, tags, spanish, from_catalan in parse_apertium(path.read_text(encoding="utf-8")):
+        word = catalan.lower()
+        label = next((POS_LABEL[tag] for tag in tags if tag in POS_LABEL), None)
+        if not label or "np" in tags or "top" in tags or word in heads:
             continue
-        if {"np"} & set(cat_tags) or "top" in cat_tags:
+        if " " in word or len(word) < 2 or word not in words:
             continue
-        if " " in cat_lem or len(rl) < 2 or len(rl) > 30 or rl not in soft_forms:
-            continue
-        seen.add(rl)
-        variants = sorted(f for f in lemma_forms.get(rl, set()) if f.lower() != rl)[:100]
-        entries.append([cat_lem, variants, grammar(POS_LABEL[pos], spa_lem)])
-        added += 1
-    print(f"[apertium] {added} new entries")
+        translations = found.setdefault(word, {}).setdefault(label, {})
+        translations[spanish] = translations.get(spanish, False) or from_catalan
+    only_from_spanish = []
+    for word, by_label in found.items():
+        # A pair marked LR only translates from Spanish: used when there is nothing else
+        has_valid = any(valid for translations in by_label.values() for valid in translations.values())
+        if not has_valid:
+            only_from_spanish.append(word)
+        for label, translations in by_label.items():
+            shown = [spanish for spanish, valid in translations.items() if valid or not has_valid]
+            if shown:
+                entries.append(Entry(word, [], grammar(label, ", ".join(shown))))
+    print(f"[apertium] {len(found)} new words")
+    print(f"[apertium] {len(only_from_spanish)} only have a Spanish->Catalan pair: {', '.join(only_from_spanish)}")
+
+
+# --- Stage 5: inflection variants -------------------------------------------
+def apply_inflections(entries: list[Entry], morphology: Morphology) -> None:
+    for entry in entries:
+        entry.forms.extend(sorted(morphology.forms(entry.headword)))
+    print("[inflections] done")
+
+
+# --- Stage 6: apostrophe elisions --------------------------------------------
+def elisions(tag: str) -> tuple[str, ...]:
+    if tag.startswith("V"):
+        return VERB_ELISIONS
+    if tag.startswith(("NP", "D", "P")):
+        return NAME_ELISIONS
+    number = tag[3:4] if tag.startswith("N") else tag[4:5]
+    return PLURAL_ELISIONS if number == "P" else SINGULAR_ELISIONS
+
+
+def apply_elisions(entries: list[Entry], morphology: Morphology) -> None:
+    for entry in entries:
+        tags_of = morphology.forms(entry.headword)
+        default = {"V" if ">verb<" in entry.body else "N"}
+        for form in [entry.headword, *entry.forms]:
+            if "'" in form or form[0] not in VOWELS:
+                continue
+            prefixes = {prefix for tag in tags_of.get(form, default) for prefix in elisions(tag)}
+            entry.forms.extend(prefix + form for prefix in VERB_ELISIONS if prefix in prefixes)
+    print("[elisions] done")
+
+
+# --- Stage 7: accents ---------------------------------------------------------
+def strip_accents(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", word) if unicodedata.category(c) != "Mn")
+
+
+def apply_accents(entries: list[Entry], words: set[str]) -> None:
+    """Old spellings and accents left out. Skipped when the result is another word: mà, ma."""
+    known = {word.lower() for word in words}
+    for entry in entries:
+        for form in [entry.headword, *entry.forms]:
+            bare = strip_accents(form.lower())
+            if "'" not in form and len(form) > 2 and bare != form.lower() and bare not in known:
+                entry.forms.append(bare)
+    print("[accents] done")
+
+
+def drop_repeated_forms(entries: list[Entry]) -> None:
+    for entry in entries:
+        seen = {entry.headword.lower()}
+        entry.forms = [f for f in entry.forms if not (f.lower() in seen or seen.add(f.lower()))]
+    print(f"[forms] {len(entries)} entries, {sum(len(e.forms) for e in entries)} forms")
 
 
 # --- Stage 8: compile ----------------------------------------------------------
-def write_tabfile(entries: list[list], path: pathlib.Path) -> None:
+def write_tabfile(entries: list[Entry], path: pathlib.Path) -> None:
     """One line per entry, `headword|form|form<TAB>html`, escaped as pyglossary expects."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        for head, variants, defi in entries:
-            text = defi.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t")
-            fh.write("|".join([head, *variants]) + "\t" + text + "\n")
+        for entry in entries:
+            text = entry.body.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t")
+            fh.write("|".join([entry.headword, *entry.forms]) + "\t" + text + "\n")
     print(f"[tabfile] wrote {path.name} ({path.stat().st_size:,} bytes)")
 
 
@@ -346,14 +324,15 @@ def run_kindlegen(kindlegen: pathlib.Path, oebps: pathlib.Path, out: pathlib.Pat
 
 
 # --- Main -----------------------------------------------------------------------
-def generate(work: pathlib.Path) -> list[list]:
-    lemma_forms, soft_forms = load_morphology(source_path(work, "softcatala"))
+def generate(work: pathlib.Path) -> list[Entry]:
+    morphology = load_morphology(source_path(work, "softcatala"))
     entries = load_base(source_path(work, "freedict"))
-    apply_inflections(entries, lemma_forms)
-    apply_elisions(entries)
-    apply_accents(entries, soft_forms)
-    apply_supplement(entries, lemma_forms)
-    apply_apertium(entries, source_path(work, "apertium"), lemma_forms, soft_forms)
+    apply_supplement(entries)
+    apply_apertium(entries, source_path(work, "apertium"), morphology.words)
+    apply_inflections(entries, morphology)
+    apply_elisions(entries, morphology)
+    apply_accents(entries, morphology.words)
+    drop_repeated_forms(entries)
     return entries
 
 

@@ -38,5 +38,5 @@ Además de cobertura, cada build verifica programáticamente:
 
 ## Limitaciones conocidas
 
-- Las locuciones verbales multi-palabra del diccionario Apertium llegan concatenadas en la fuente (`venirabajo`) y se descartan; no existe versión con espacios en su historial git (verificado hasta el commit fundacional de 2020).
+- Las locuciones catalanas de varias palabras de Apertium (*a baix*, *tenir por*) todavía no se incluyen. En la fuente están separadas con la marca `<b/>`; hasta la v1.0.0 el pipeline borraba esa marca y juntaba las palabras (`venirabajo`).
 - Libros con apóstrofe tipográfico U+2019: el Kindle normaliza ambos caracteres en la búsqueda; si apareciera algún fallo atribuible a esto, se puede regenerar el índice duplicando variantes con U+2019.

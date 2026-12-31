@@ -9,6 +9,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 - `pipeline/validate.py`: lee el `.mobi` compilado y falla si falta alguna entrada, definición o forma. Con la v1.0.0 publicada detecta 1.697 entradas que perdieron todas sus formas al compilar (*anar*, *estar*, *obrir*…).
 - `pipeline/coverage.py`: mide la cobertura sobre corpus públicos, del texto generado o del `.mobi`.
 
+### Corregido
+- Las palabras de Apertium también tienen formas con apóstrofe (*l'autor*, *l'inici*).
+- Plurales de lemas que Softcatalà numera (*casos*, *nits*, *claus*, *ordres*).
+- *m'ho*, *t'ho*, *s'ho* y otras formas del suplemento que se perdían si la palabra ya existía.
+- Glosas de Apertium con las palabras pegadas («zarzaparrilladeEspaña»).
+- Traducciones válidas solo de español a catalán: se sustituyen si hay una correcta (*barana*: «barandilla», no «baranda»).
+- Se muestran todas las traducciones de Apertium, no solo la primera, y se usan también sus pronombres, preposiciones, conjunciones e interjecciones (*quelcom*, *envers*, *oh*).
+- Las variantes sin acento ya no abren palabras distintas (*vénguin* no es de *vendre*).
+- Los nombres comunes y adjetivos ya no reciben `n'`, ni los plurales `l'`.
+- *sobte* ya no se traduce como «susto».
+- Los verbos con muchas formas ya no se cortan a 400.
+
 ### Cambiado
 - El pipeline funciona desde un clon limpio, sin rutas fijas, y da siempre el mismo resultado.
 - FreeDict cat-spa pasa de la edición 2025.11.23 a la 2026.12.07, ahora bajo CC BY-SA 4.0, y la morfología de Softcatalà a la versión de diciembre de 2026.
