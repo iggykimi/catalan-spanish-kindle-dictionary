@@ -149,6 +149,6 @@ def test_the_translation_is_at_hand_in_the_real_dictionary(real):
             late.append(entry.headword)
         if re.search(r"\[\d|\[\[|\]\]|\{\{|/ˈ", entry.body):
             leftovers.append(entry.headword)
-    assert labels <= set(build.KIND_OF_LABEL)
+    assert {re.sub(r" \(.*\)", "", label) for label in labels} <= set(build.KIND_OF_LABEL)
     assert len(late) < len(entries) / 100
     assert not leftovers

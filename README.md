@@ -69,6 +69,8 @@ El diccionario combina tres proyectos libres; cada uno aporta lo que el otro no 
 | [Softcatalà · catalan-dict-tools](https://github.com/Softcatala/catalan-dict-tools) | Morfología catalana (~900.000 formas) | LGPL 2.1 / GPL 2 |
 | [Apertium spa-cat](https://github.com/apertium/apertium-spa-cat) | +27.000 pares técnicos y cultos | GPL 2 |
 
+Además incluye un vocabulario propio de 369 filas ([`vocabulary.tsv`](pipeline/data/vocabulary.tsv)), que ningún catalanohablante ha revisado todavía; conviene tomar con cautela sobre todo las marcas regionales (*val.*, *bal.*).
+
 Detalles completos en [NOTICE.md](NOTICE.md).
 
 ## Validación

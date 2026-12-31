@@ -46,7 +46,9 @@ from mobi import Entry
 VERSION = "1.1.0-dev"
 DICT_TITLE = f"Catala-Espanyol Kindle Dictionary v{VERSION}"
 
-SUPPLEMENT = pathlib.Path(__file__).resolve().parent / "data" / "supplement.tsv"
+DATA = pathlib.Path(__file__).resolve().parent / "data"
+SUPPLEMENT = DATA / "supplement.tsv"  # what the other sources would get wrong: hi, ho, del
+VOCABULARY = DATA / "vocabulary.tsv"  # what they lack
 VOWELS = set("aeiouàáèéíìòóúüïAEIOUÀÁÈÉÍÌÒÓÚÜÏhH")
 VERB_ELISIONS = ("l'", "d'", "n'", "s'", "m'", "t'")
 SINGULAR_ELISIONS = ("l'", "d'")
@@ -200,19 +202,6 @@ def join_repeated(senses: list[Sense]) -> list[Sense]:
         same = joined.setdefault(tuple(sense.glosses), Sense(sense.glosses))
         same.definitions += [text for text in sense.definitions if text not in same.definitions]
     return list(joined.values())
-
-
-# --- Stage 3: manual supplement ----------------------------------------------
-def apply_supplement(entries: list[Word]) -> None:
-    by_head = {entry.headword.lower(): entry for entry in reversed(entries)}
-    for word in supplement.read_supplement(SUPPLEMENT, KIND_OF_LABEL):
-        existing = by_head.get(word.headword.lower())
-        translation = word.blocks[0].senses[0].glosses[0]
-        if existing and any(translation in sense.glosses for block in existing.blocks for sense in block.senses):
-            existing.forms += word.forms
-        else:
-            entries.append(word)
-    print(f"[supplement] total entries now {len(entries)}")
 
 
 # --- Stage 4: Apertium merge --------------------------------------------------
@@ -371,9 +360,10 @@ def load_words(work: pathlib.Path, enclitic_level: str = "none") -> tuple[list[W
     """Stages 1-7: every word with its translations and lookup forms."""
     morphology = load_morphology(source_path(work, "softcatala"))
     entries = load_base(source_path(work, "freedict"))
-    apply_supplement(entries)
+    supplement.add_supplement(entries, SUPPLEMENT, KIND_OF_LABEL)
     apply_apertium(entries, source_path(work, "apertium"), morphology.words)
     entries += derive.derived_words(entries, morphology.by_lemma)
+    supplement.add_supplement(entries, VOCABULARY, KIND_OF_LABEL)
     label_genders(entries, morphology)
     apply_inflections(entries, morphology)
     apply_elisions(entries, morphology)

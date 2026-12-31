@@ -30,7 +30,7 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 
 ## 5. Herramientas de compilación (no redistribuidas)
 
-- **kindling 0.46.4** — https://github.com/open-greek/kindling — MIT. Compilador previsto para el `.mobi`, pendiente de verificar; no se incluye en este repo.
+- **kindling 0.46.4** — https://github.com/open-greek/kindling — MIT. Compilador del `.mobi`, verificado el 31-12-2026; no se incluye en este repo.
 - **Amazon KindleGen v2.9** y **pyglossary** (GPL-3.0) — se usaron para compilar la v1.0.0 publicada. Este proyecto no está afiliado a Amazon.
 
 ## 6. Imágenes
@@ -40,4 +40,4 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 
 ## Suplemento manual
 
-Las entradas de contracciones (`del`, `pels`…), pronombres débiles (`hi`, `ho`, `en`, `ne`) y lemas puntuales añadidos como parche se publican aquí bajo la misma GPL-3.0 del proyecto.
+`pipeline/data/supplement.tsv` (contracciones, pronombres débiles y lemas puntuales) y `pipeline/data/vocabulary.tsv` (369 filas de vocabulario, sentidos y marcas regionales) son texto propio, escrito para este proyecto, y se publican bajo la misma GPL-3.0. No contienen definiciones copiadas de otros diccionarios.

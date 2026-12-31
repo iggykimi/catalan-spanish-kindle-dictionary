@@ -1,10 +1,6 @@
-import build
 import mobi
 import pytest
-import supplement
 from conftest import pair
-
-HEADER = "lemma\tpos\ttranslation\tlabel\tforms\trank\treason\n"
 
 
 def text(entries, headword):
@@ -71,35 +67,83 @@ def test_regular_derivatives_point_to_their_base(make_dictionary):
     assert "estonetes" in next(e.forms for e in entries if e.headword == "estoneta")
 
 
-def test_the_supplement_table_is_imported(tmp_path, make_dictionary, monkeypatch):
-    table = tmp_path / "supplement.tsv"
-    table.write_text(
-        HEADER
-        + "eixe\tdet.\tese\tval.\teixa|eixos|eixes\t120\tfrequent in Valencian novels\n"
-        + "gat\tm.\tgato\t\tgatot\t\talready there\n"
-        + "ostres\tinterj.\tostras, caramba\t\t\t800\tdialogue\n",
-        encoding="utf-8",
+@pytest.fixture
+def with_vocabulary(make_dictionary):
+    def make(*rows):
+        return make_dictionary(
+            freedict=[
+                ("sota", "n", "sota"),
+                ("corder", "n", "cordelero"),
+                ("anar", "v", "ir"),
+                ("bufar", "v", "soplar"),
+                ("prostituta", "n", "prostituta"),
+            ],
+            softcatala=[
+                "sota sota NCFS000",
+                "corder corder NCMS000",
+                "anar anar VMN00000",
+                "vaig anar VMIP1S00",
+                "bufar bufar VMN00000",
+                "bufa bufar VMIP3S00",
+                "bufa bufa NCFS000",
+                "prostituta prostituta NCFS000",
+            ],
+            apertium=[pair("ese", "eixe", "det")],
+            vocabulary=rows,
+        )
+
+    return make
+
+
+def test_the_action_of_each_row_decides_what_it_does(with_vocabulary):
+    entries = with_vocabulary(
+        "ostres\tinterj.\tostras, caramba\t\tòstia\tinterj\tnueva",
+        "sota\tprep.\tbajo, debajo de\t\t\tacepcion\tacepcion",
+        "corder\tm.\tcordero\tval.\t\tacepcion\tacepcion",
+        "eixe\tdet.\tese\tval.\t\tetiqueta\tetiqueta",
+        "prostituta\tf.\tprostituta\t\tprostitutes\tlexico\tformas",
     )
-    monkeypatch.setattr(build, "SUPPLEMENT", table)
-    entries = make_dictionary(freedict=[("gat", "n", "gato")], softcatala=["gat gat NCMS000"])
-    assert text(entries, "eixe") == "det. (val.) ese"
-    assert "eixos" in next(e.forms for e in entries if e.headword == "eixe")
     assert text(entries, "ostres") == "interj. ostras, caramba"
-    assert text(entries, "gat") == "m. gato"
-    assert "gatot" in next(e.forms for e in entries if e.headword == "gat")
+    assert "òstia" in next(e.forms for e in entries if e.headword == "ostres")
+    assert text(entries, "sota") == "prep. bajo, debajo de f. sota"  # the usual meaning goes first
+    assert text(entries, "corder") == "m. cordelero m. (val.) cordero"  # a labelled one, last
+    assert text(entries, "eixe") == "det. (val.) ese"
+    assert text(entries, "prostituta") == "f. prostituta"
+    assert "prostitutes" in next(e.forms for e in entries if e.headword == "prostituta")
+
+
+def test_a_new_word_that_is_already_there_is_one_more_sense(with_vocabulary):
+    entries = with_vocabulary(
+        "corder\tm.\tCordelero\t\t\tlexico\tnueva",
+        "sota\tadv.\tdebajo\t\t\tlexico\tnueva",
+    )
+    assert text(entries, "corder") == "m. cordelero"
+    assert "f. sota" in text(entries, "sota") and "adv. debajo" in text(entries, "sota")
+
+
+def test_only_the_grammar_rows_take_a_form_from_the_word_that_had_it(with_vocabulary):
+    entries = with_vocabulary(
+        "bufa\tf.\tvejiga\t\t\tlexico\tnueva",
+        "vaig\tv.\tforma el pasado\t\t\tgramatica\tnueva",
+    )
+    assert text(entries, "bufa").startswith("forma de bufar")
+    assert "vejiga" in text(entries, "bufa")
+    assert text(entries, "vaig") == "v. forma el pasado forma de anar : ir"
 
 
 @pytest.mark.parametrize(
-    ("line", "complaint"),
+    ("row", "complaint"),
     [
-        ("mot\tsubst.\tpalabra\t\t\t\t", "unknown part of speech"),
-        ("mot\tm.\t\t\t\t\t", "empty lemma or translation"),
-        ("mot\tm.\tpalabra\t\t\t\t\nmot\tm.\tvoz\t\t\t\t", "is repeated"),
+        ("mot\tm.\tpalabra\t\t\tlexico\tborrar", "unknown action"),
+        ("mot\tm.\tpalabra\t\t\tacepcion\tacepcion", "not in the dictionary"),
+        ("mot\tm.\tpalabra\tval.\t\tetiqueta\tetiqueta", "not in the dictionary"),
+        ("mot\tm.\tpalabra\t\tmots\tlexico\tformas", "not in the dictionary"),
+        ("sota\tv.\tpalabra\t\tsotes\tlexico\tformas", "has no v."),
+        ("mot\tsubst.\tpalabra\t\t\tlexico\tnueva", "unknown part of speech"),
+        ("mot\tm.\t\t\t\tlexico\tnueva", "empty lemma or translation"),
         ("mot\tm.\tpalabra", "expected the columns"),
     ],
 )
-def test_a_mistake_in_the_supplement_stops_the_build(tmp_path, line, complaint):
-    table = tmp_path / "supplement.tsv"
-    table.write_text(HEADER + line + "\n", encoding="utf-8")
+def test_a_mistake_in_the_table_stops_the_build(with_vocabulary, row, complaint):
     with pytest.raises(ValueError, match=complaint):
-        supplement.read_supplement(table, build.KIND_OF_LABEL)
+        with_vocabulary(row)

@@ -3,6 +3,7 @@ import tarfile
 
 import build
 import pytest
+import supplement
 import validate
 from fetch import source_path
 
@@ -35,10 +36,10 @@ def pair(spanish: str, catalan: str, pos: str, attributes: str = "") -> str:
 
 
 @pytest.fixture
-def make_dictionary(tmp_path):
+def make_dictionary(tmp_path, monkeypatch):
     """Run the whole text stage on a handful of source lines and read its output."""
 
-    def make(*, freedict=(), softcatala=(), apertium=()) -> list[validate.mobi.Entry]:
+    def make(*, freedict=(), softcatala=(), apertium=(), vocabulary=()) -> list[validate.mobi.Entry]:
         files = {
             "freedict": freedict_archive(freedict),
             "softcatala": "\n".join(softcatala).encode("utf-8"),
@@ -48,6 +49,9 @@ def make_dictionary(tmp_path):
             path = source_path(tmp_path, name)
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(data)
+        table = tmp_path / "vocabulary.tsv"
+        table.write_text("\n".join(["\t".join(supplement.COLUMNS), *vocabulary]) + "\n", encoding="utf-8")
+        monkeypatch.setattr(build, "VOCABULARY", table)
         build.write_tabfile(build.generate(tmp_path), tmp_path / "out.txt")
         return validate.read_tabfile(tmp_path / "out.txt")
 

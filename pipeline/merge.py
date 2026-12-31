@@ -19,6 +19,7 @@ from mobi import Entry
 
 PRIORITY = pathlib.Path(__file__).resolve().parent / "data" / "priority.tsv"
 MAX_REFERENCE_GLOSSES = 5
+LAST = 6  # after every rank that `_rank` gives
 
 
 @dataclass
@@ -35,6 +36,7 @@ class Block:
     label: str  # the same as the reader sees it: v., m., adj...
     senses: list[Sense]
     title: str = ""  # set when the word is not spelled like the headword of its entry
+    place: str = ""  # "first" or "last" in the entry, when the general order is not enough
 
 
 @dataclass
@@ -42,6 +44,7 @@ class Word:
     headword: str
     forms: list[str]
     blocks: list[Block]
+    yields: bool = False  # it goes last in the entries of its forms that other words have too
 
 
 @dataclass
@@ -68,6 +71,7 @@ def read_priority(path: pathlib.Path = PRIORITY) -> dict[str, tuple[str, str]]:
 
 def merge(words: list[Word], tags_of: TagsOf, priority: dict[str, tuple[str, str]]) -> list[Entry]:
     lemmas = _join_same_word(words)
+    late = _yielding_forms(words)
     owners: dict[str, list[str]] = collections.defaultdict(list)  # label -> lemmas
     spelling: dict[str, str] = {}
     for key, word in lemmas.items():
@@ -89,7 +93,7 @@ def merge(words: list[Word], tags_of: TagsOf, priority: dict[str, tuple[str, str
         parts = [(label, block) for block in own]
         parts += [(lemma, _reference(lemmas[lemma], label, tags_of)) for lemma in others]
         first = priority.get(label)
-        parts.sort(key=lambda part: _rank(*part, is_own=part[0] == label, first=first))
+        parts.sort(key=lambda part: _rank(*part, is_own=part[0] == label, yields=label in late[part[0]], first=first))
         opened = _Open(Entry(headword, [], _render([block for _, block in parts])), set(owners[label]))
         by_letters[_letters(label)].append(opened)
         return opened
@@ -110,10 +114,14 @@ def merge(words: list[Word], tags_of: TagsOf, priority: dict[str, tuple[str, str
     return [opened.entry for opened in entries.values()]
 
 
-def _rank(lemma: str, block: Block, is_own: bool, first: tuple[str, str] | None) -> int:
+def _rank(lemma: str, block: Block, is_own: bool, yields: bool, first: tuple[str, str] | None) -> int:
     """Reading order inside an entry. Sorting is stable, so ties keep the source order."""
+    if block.place:
+        return -1 if block.place == "first" else LAST
     if first and lemma == first[0] and first[1] in ("", block.kind):
         return 0
+    if yields:
+        return LAST
     if is_own:
         # Verbs before the noun made from them (el poder) and function words before the noun
         # spelled alike (deu, sobre); interjections, acronyms and affixes last
@@ -141,6 +149,14 @@ def _join_same_word(words: list[Word]) -> dict[str, Word]:
                 block.title = title
                 merged.blocks.append(block)
     return joined
+
+
+def _yielding_forms(words: list[Word]) -> dict[str, set[str]]:
+    """word -> forms it only has because of vocabulary that yields to the rest."""
+    forms: dict[bool, dict[str, set[str]]] = {yields: collections.defaultdict(set) for yields in (True, False)}
+    for word in words:
+        forms[word.yields][word.headword.lower()] |= {form.lower() for form in (word.headword, *word.forms)}
+    return collections.defaultdict(set, {key: found - forms[False][key] for key, found in forms[True].items()})
 
 
 def main_glosses(blocks: list[Block]) -> list[str]:

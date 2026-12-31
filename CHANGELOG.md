@@ -8,11 +8,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 - Fuentes fijadas por versión y SHA-256 (`pipeline/sources.lock.json`) y descarga verificada (`pipeline/fetch.py`).
 - `pipeline/validate.py`: lee el `.mobi` compilado y falla si falta alguna entrada, definición o forma. Con la v1.0.0 publicada detecta 1.697 entradas que perdieron todas sus formas al compilar (*anar*, *estar*, *obrir*…).
 - `pipeline/coverage.py`: mide la cobertura sobre corpus públicos, del texto generado o del `.mobi`.
-
 - Opción `--enclitics simple|double` para que se encuentren los verbos con pronombres detrás (*dir-li*, *mira'l*, *anar-se'n*). Está desactivada hasta probarla en un Kindle: añade entre 0,9 y 1,8 millones de formas y no se conoce el tamaño del fichero compilado.
 - *anar-se'n* tiene traducción propia: «irse».
 - Unas 9.500 entradas o categorías más: locuciones (*a l'inrevés*), palabras y nombres propios de Apertium que cambian en español (*Hongria*: «Hungría»), y 2.164 derivados regulares que remiten a su base (*estoneta*: «dim. de *estona*: rato»).
-- *sota* también es «bajo».
+- Vocabulario propio (`pipeline/data/vocabulary.tsv`): 322 palabras o sentidos nuevos, 41 sentidos que faltaban (*sota*: «bajo, debajo de»; *corder*, valenciano: «cordero»), el pasado perifrástico (*vaig dir*: «dije») y marcas regionales. Pendiente de que lo revise una persona catalanohablante.
 
 ### Corregido
 - Cada forma abre una sola entrada, que explica todas las palabras a las que puede pertenecer: *ha* muestra primero *haver* y después la risa; *empreses*, *empresa* y *emprendre*. Los verbos y las formas más frecuentes van delante; las excepciones revisadas a mano están en `pipeline/data/priority.tsv`.
