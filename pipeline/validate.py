@@ -111,10 +111,11 @@ def _sample(words: list) -> str:
     return ", ".join(str(w) for w in words[:12]) + (" ..." if len(words) > 12 else "")
 
 
-def check(mobi_path: pathlib.Path, tabfile: pathlib.Path) -> bool:
+def check(mobi_path: pathlib.Path, tabfile: pathlib.Path, control_words: bool = True) -> bool:
     dictionary = mobi.read_dictionary(mobi_path)
     report = compare(dictionary, read_tabfile(tabfile))
-    report.unresolved = check_control_words(dictionary, read_control_words())
+    if control_words:
+        report.unresolved = check_control_words(dictionary, read_control_words())
     report.metadata = check_metadata(dictionary)
     print(
         f"[validate] {mobi_path.name}: {report.entries:,} entries, "

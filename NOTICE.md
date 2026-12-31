@@ -30,7 +30,7 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 
 ## 5. Herramientas de compilación (no redistribuidas)
 
-- **kindling 0.46.4** — https://github.com/open-greek/kindling — MIT. Compila el `.mobi`; no se incluye en este repo.
+- **kindling 0.46.4** — https://github.com/open-greek/kindling — MIT. Compilador previsto para el `.mobi`, pendiente de verificar; no se incluye en este repo.
 - **Amazon KindleGen v2.9** y **pyglossary** (GPL-3.0) — se usaron para compilar la v1.0.0 publicada. Este proyecto no está afiliado a Amazon.
 
 ## 6. Imágenes

@@ -90,7 +90,7 @@ Todo el proceso está automatizado en [`pipeline/build.py`](pipeline/build.py): 
 cd pipeline
 python fetch.py                                      # descarga y verifica las fuentes
 python build.py                                      # genera el diccionario sin compilar
-python build.py --kindling RUTA/kindling-cli.exe     # genera, compila y valida
+python build.py --kindling RUTA/kindling-cli.exe     # genera, compila y valida (pendiente de verificar)
 python validate.py diccionario.mobi work/out/*.txt   # compara un .mobi con su texto de origen
 python fetch.py --evaluation                         # corpus públicos para medir
 python coverage.py diccionario.mobi                  # cobertura sobre esos corpus
@@ -98,7 +98,7 @@ python coverage.py diccionario.mobi                  # cobertura sobre esos corp
 
 Los tests se ejecutan con `pip install -r pipeline/requirements-dev.txt` y `python -m pytest`. Todo lo generado queda en `pipeline/work/`, fuera de git.
 
-Requisitos: Python 3.10+, sin más dependencias, y para compilar [kindling 0.46.4](https://github.com/open-greek/kindling/releases/tag/v0.46.4) (MIT). El pipeline comprueba su SHA-256 antes de ejecutarlo. La v1.0.0 se compiló con KindleGen, que descarta sin fallar las formas de las palabras que tienen más de unas 255. El método es agnóstico al contenido: sirve para construir diccionarios para otros pares de idiomas combinando un StarDict bilingüe libre + un diccionario morfológico del idioma origen.
+Requisitos: Python 3.10+, sin más dependencias, y un compilador. El pipeline está preparado para [kindling 0.46.4](https://github.com/open-greek/kindling/releases/tag/v0.46.4) (MIT), cuyo SHA-256 comprueba antes de ejecutarlo; **esa compilación está pendiente de verificar**, así que de momento solo está comprobado el texto generado. La v1.0.0 se compiló con KindleGen, que descarta sin fallar las formas de las palabras que tienen más de unas 255. El método es agnóstico al contenido: sirve para construir diccionarios para otros pares de idiomas combinando un StarDict bilingüe libre + un diccionario morfológico del idioma origen.
 
 ## Preguntas frecuentes
 

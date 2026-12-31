@@ -16,6 +16,7 @@ Usage:
   python fetch.py                     # once: download and verify the sources
   python build.py                     # stages 1-8, as a text file
   python build.py --kindling PATH     # all of them
+  python build.py --kindling PATH --only anar,estar   # try the compiler on a few words
 """
 
 from __future__ import annotations
@@ -340,17 +341,21 @@ def main() -> None:
     ap.add_argument(
         "--kindling", type=pathlib.Path, help="path of the kindling-cli executable; omit it to skip stage 9"
     )
+    ap.add_argument("--only", metavar="WORDS", help="comma-separated headwords: a small sample to try the compiler")
     args = ap.parse_args()
 
     out_dir = args.work / "out"
-    text = out_dir / f"catalan-spanish-v{VERSION}.txt"
+    name = f"v{VERSION}-sample" if args.only else f"v{VERSION}"
+    text = out_dir / f"catalan-spanish-{name}.txt"
     entries = generate(args.work)
+    if args.only:
+        entries = [entry for entry in entries if entry.headword in args.only.split(",")]
     write_tabfile(entries, text)
     if args.kindling:
-        out = out_dir / f"catalan-spanish-dictionary-v{VERSION}.mobi"
+        out = out_dir / f"catalan-spanish-dictionary-{name}.mobi"
         opf = book.write_book(entries, out_dir / "book", DICT_TITLE)
         book.compile_book(args.kindling, opf, out)
-        if not validate.check(out, text):
+        if not validate.check(out, text, control_words=not args.only):
             sys.exit(f"{out} is not fit to publish")
 
 
