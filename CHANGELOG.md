@@ -11,6 +11,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 
 - Opción `--enclitics simple|double` para que se encuentren los verbos con pronombres detrás (*dir-li*, *mira'l*, *anar-se'n*). Está desactivada hasta probarla en un Kindle: añade entre 0,9 y 1,8 millones de formas y no se conoce el tamaño del fichero compilado.
 - *anar-se'n* tiene traducción propia: «irse».
+- Unas 9.500 entradas o categorías más: locuciones (*a l'inrevés*), palabras y nombres propios de Apertium que cambian en español (*Hongria*: «Hungría»), y 2.164 derivados regulares que remiten a su base (*estoneta*: «dim. de *estona*: rato»).
+- *sota* también es «bajo».
 
 ### Corregido
 - Cada forma abre una sola entrada, que explica todas las palabras a las que puede pertenecer: *ha* muestra primero *haver* y después la risa; *empreses*, *empresa* y *emprendre*. Los verbos y las formas más frecuentes van delante; las excepciones revisadas a mano están en `pipeline/data/priority.tsv`.

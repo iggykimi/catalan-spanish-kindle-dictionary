@@ -143,7 +143,7 @@ def test_the_translation_is_at_hand_in_the_real_dictionary(real):
     labels, late, leftovers = set(), [], []
     for entry in entries:
         found = re.findall(r"<i>(.*?)</i>", entry.body)
-        labels |= {label for label in found if not label.startswith("forma de <b>")}
+        labels |= {label for label in found if not label.endswith("</b>:")}
         before_translation = re.match(r"(?:<div><b>[^<]*</b></div>)?<div><i>.*?</i> (?:1\. )?", entry.body)
         if len(text(mobi.Entry("", body=before_translation[0]))) > 40:
             late.append(entry.headword)

@@ -5,7 +5,8 @@ Pipeline stages:
   1. morphology   - load lemma->forms map from the Softcatala dictionary
   2. base         - read the FreeDict cat-spa TEI source
   3. supplements  - contractions, weak pronouns, gap-filling lemmas
-  4. apertium     - add the Apertium spa-cat pairs the base lacks
+  4. apertium     - add the Apertium spa-cat words, phrases and names the base lacks,
+                    and regular derivatives of what there is
   5. inflections  - attach Softcatala inflected forms as lookup variants
   6. elisions     - apostrophe clitic variants per part of speech
   7. accents      - the same forms typed without accents
@@ -33,8 +34,10 @@ import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 
 import book
+import derive
 import enclitics
 import merge
+import supplement
 import validate
 from fetch import DEFAULT_WORK, source_path
 from merge import Block, Sense, Word
@@ -43,6 +46,7 @@ from mobi import Entry
 VERSION = "1.1.0-dev"
 DICT_TITLE = f"Catala-Espanyol Kindle Dictionary v{VERSION}"
 
+SUPPLEMENT = pathlib.Path(__file__).resolve().parent / "data" / "supplement.tsv"
 VOWELS = set("aeiouàáèéíìòóúüïAEIOUÀÁÈÉÍÌÒÓÚÜÏhH")
 VERB_ELISIONS = ("l'", "d'", "n'", "s'", "m'", "t'")
 SINGULAR_ELISIONS = ("l'", "d'")
@@ -199,47 +203,15 @@ def join_repeated(senses: list[Sense]) -> list[Sense]:
 
 
 # --- Stage 3: manual supplement ----------------------------------------------
-SUPPLEMENT = [
-    ("hi", ["n'hi", "l'hi", "m'hi", "t'hi", "s'hi"], "pron.", "allí, ahí; hi ha: hay"),
-    ("ho", ["l'ho", "m'ho", "t'ho", "s'ho", "n'ho"], "pron.", "lo; ho sé: lo sé"),
-    ("en", ["n'en", "l'en", "m'en", "t'en", "s'en"], "pron.", "de ello"),
-    ("se", ["se'n", "s'en"], "pron.", "se; se'n va: se va"),
-    ("es", [], "pron.", "se"),
-    (
-        "anar-se'n",
-        "anar-me'n anar-te'n anar-nos-en anar-vos-en anant-se'n anant-me'n vés-te'n ves-te'n "
-        "vagi-se'n vagin-se'n anem-nos-en aneu-vos-en d'anar-se'n d'anar-me'n".split(),
-        "v.",
-        "irse, marcharse",
-    ),
-    ("ben", [], "adv.", "bien, muy"),
-    ("prop", [], "adv.", "cerca; de prop: de cerca"),
-    ("sobte", [], "loc. adv.", "de sobte: de repente"),
-    ("dintre", ["endintre"], "adv.", "dentro"),
-    ("enmig", [], "adv.", "en medio (de)"),
-    ("mas", ["masos", "masia", "masies"], "m.", "masía, casa de campo catalana"),
-    ("del", [], "contr.", "del"),
-    ("dels", [], "contr.", "de los"),
-    ("al", [], "contr.", "al"),
-    ("als", [], "contr.", "a los"),
-    ("pel", [], "contr.", "por el"),
-    ("pels", [], "contr.", "por los"),
-    ("cal", [], "v.", "hay que (cal fer: hay que hacer); a cal Joan: en casa de Joan"),
-    ("lo", ["los"], "art.", "el (antiguo o regional); lo més: lo más"),
-    ("buscar", [], "v.", "buscar"),
-    ("exclamar", [], "v.", "exclamar"),
-    ("toro", [], "m.", "toro"),
-    ("mirallet", [], "m.", "espejito"),
-]
-
-
 def apply_supplement(entries: list[Word]) -> None:
     by_head = {entry.headword.lower(): entry for entry in reversed(entries)}
-    for head, variants, label, gloss in SUPPLEMENT:
-        if head in by_head:
-            by_head[head].forms.extend(variants)
+    for word in supplement.read_supplement(SUPPLEMENT, KIND_OF_LABEL):
+        existing = by_head.get(word.headword.lower())
+        translation = word.blocks[0].senses[0].glosses[0]
+        if existing and any(translation in sense.glosses for block in existing.blocks for sense in block.senses):
+            existing.forms += word.forms
         else:
-            entries.append(Word(head, list(variants), [simple_block(label, [gloss])]))
+            entries.append(word)
     print(f"[supplement] total entries now {len(entries)}")
 
 
@@ -264,16 +236,38 @@ def parse_apertium(metadix_text: str) -> list[tuple[str, list[str], str, bool]]:
 
 def apply_apertium(entries: list[Word], path: pathlib.Path, words: set[str]) -> None:
     print("[apertium] parsing", path.name)
-    heads = {entry.headword.lower() for entry in entries}
+    kinds: dict[str, set[str]] = collections.defaultdict(set)
+    names = set()
+    for entry in entries:
+        kinds[entry.headword.lower()] |= {block.kind for block in entry.blocks}
+        names |= {entry.headword for block in entry.blocks if block.label == "n. pr."}
     # word -> label -> translations, each marked as valid from Catalan or not
     found: dict[str, dict[str, dict[str, bool]]] = {}
     for catalan, tags, spanish, from_catalan in parse_apertium(path.read_text(encoding="utf-8")):
-        word = catalan.lower()
-        label = next((APERTIUM_LABEL[tag] for tag in tags if tag in APERTIUM_LABEL), None)
-        if not label or "np" in tags or "top" in tags or word in heads:
+        if "_" in spanish:  # a mark of the Apertium grammar: alguno_negativo
             continue
-        if " " in word or len(word) < 2 or word not in words:
-            continue
+        if "np" in tags or "top" in tags:
+            article = re.compile(r"^(?:[Ll]'|(?:el|la|els|les|los|las) )")
+            word, spanish = article.sub("", catalan), article.sub("", spanish)
+            # Most names are the same in both languages and would only add noise
+            if word == spanish or not from_catalan or word in names or not word[0].isupper():
+                continue
+            label = "n. pr."
+        else:
+            word = catalan.lower()
+            label = next((APERTIUM_LABEL[tag] for tag in tags if tag in APERTIUM_LABEL), None)
+            if not label or len(word) < 2:
+                continue
+            if word in kinds:  # only a part of speech that the entry lacks: sota, "bajo"
+                if not from_catalan or catalan != word or KIND_OF_LABEL[label] in kinds[word]:
+                    continue
+            elif word not in words:
+                # Phrases, and words Softcatalà does not list. Its 1,200 adverbs are made by
+                # rule (verdosencament), and what is not lowercase is an acronym.
+                if not from_catalan or catalan != word or re.search(r"[/\d]", word):
+                    continue
+                if label == "adv." and " " not in word:
+                    continue
         translations = found.setdefault(word, {}).setdefault(label, {})
         translations[spanish] = translations.get(spanish, False) or from_catalan
     only_from_spanish = []
@@ -286,7 +280,7 @@ def apply_apertium(entries: list[Word], path: pathlib.Path, words: set[str]) -> 
             shown = [spanish for spanish, valid in translations.items() if valid or not has_valid]
             if shown:
                 entries.append(Word(word, [], [simple_block(label, shown)]))
-    print(f"[apertium] {len(found)} new words")
+    print(f"[apertium] {len(found)} words added or completed")
     print(f"[apertium] {len(only_from_spanish)} only have a Spanish->Catalan pair: {', '.join(only_from_spanish)}")
 
 
@@ -379,6 +373,7 @@ def load_words(work: pathlib.Path, enclitic_level: str = "none") -> tuple[list[W
     entries = load_base(source_path(work, "freedict"))
     apply_supplement(entries)
     apply_apertium(entries, source_path(work, "apertium"), morphology.words)
+    entries += derive.derived_words(entries, morphology.by_lemma)
     label_genders(entries, morphology)
     apply_inflections(entries, morphology)
     apply_elisions(entries, morphology)

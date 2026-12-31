@@ -143,13 +143,21 @@ def _join_same_word(words: list[Word]) -> dict[str, Word]:
     return joined
 
 
+def main_glosses(blocks: list[Block]) -> list[str]:
+    """The first few different translations, for the entries that point to a word."""
+    shown: dict[str, str] = {}
+    for block in blocks:
+        for sense in block.senses:
+            for gloss in sense.glosses:
+                shown[gloss.lower()] = max(gloss, shown.get(gloss.lower(), ""))  # lowercase wins over Panadero
+    return list(shown.values())[:MAX_REFERENCE_GLOSSES]
+
+
 def _reference(word: Word, form: str, tags_of: TagsOf) -> Block:
     """`forma de anar: ir, andar`, with the meanings of the right part of speech."""
     kinds = {tag[0] for spelled, tags in tags_of(word.headword).items() if spelled.lower() == form for tag in tags}
     blocks = [block for block in word.blocks if block.kind in kinds] or word.blocks
-    glosses = list(dict.fromkeys(gloss for block in blocks for sense in block.senses for gloss in sense.glosses))[
-        :MAX_REFERENCE_GLOSSES
-    ]
+    glosses = main_glosses(blocks)
     kind = "V" if kinds == {"V"} else ""
     return Block(kind, f"forma de <b>{word.headword}</b>:", [Sense(glosses)])
 
