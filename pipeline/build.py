@@ -43,7 +43,7 @@ from fetch import DEFAULT_WORK, source_path
 from merge import Block, Sense, Word
 from mobi import Entry
 
-VERSION = "1.1.0-dev"
+VERSION = "1.1.0"
 DICT_TITLE = f"Catala-Espanyol Kindle Dictionary v{VERSION}"
 
 DATA = pathlib.Path(__file__).resolve().parent / "data"

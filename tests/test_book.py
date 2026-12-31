@@ -5,6 +5,7 @@ import os
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ElementTree
 
 import book
 import mobi
@@ -27,6 +28,19 @@ def test_the_book_carries_every_headword_form_and_text(tmp_path):
         written.append(Entry(headword, forms, block.split("</idx:orth>")[1]))
     assert written == entries
     assert "<DictionaryInLanguage>ca</DictionaryInLanguage>" in opf.read_text(encoding="utf-8")
+
+
+def test_the_book_declares_its_cover_contents_and_index(tmp_path):
+    opf = ElementTree.parse(book.write_book([Entry("anar", [], "<div>ir</div>")], tmp_path, "R&D"))
+    files = {item.get("id"): tmp_path / item.get("href") for item in opf.iter("item")}
+    assert all(path.exists() for path in files.values())
+    assert files[opf.find(".//meta[@name='cover']").get("content")].read_bytes()[:2] == b"\xff\xd8"  # JPEG
+    contents = ElementTree.parse(files[opf.find("spine").get("toc")])
+    ncx = "{http://www.daisy.org/z3986/2005/ncx/}"
+    identifier = next(e for e in opf.iter() if e.get("id") == opf.getroot().get("unique-identifier"))
+    assert contents.find(f".//{ncx}meta[@name='dtb:uid']").get("content") == identifier.text
+    index = opf.find("guide/reference[@type='index']").get("href")
+    assert contents.find(f".//{ncx}content").get("src") == index == "entries.html"
 
 
 def test_an_executable_that_is_not_the_pinned_compiler_never_runs(tmp_path, monkeypatch):

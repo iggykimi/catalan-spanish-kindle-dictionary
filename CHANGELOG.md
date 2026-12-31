@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado con [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.1.0] - 2026-12-31
 
 ### Añadido
 - Fuentes fijadas por versión y SHA-256 (`pipeline/sources.lock.json`) y descarga verificada (`pipeline/fetch.py`).
@@ -12,6 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 - *anar-se'n* tiene traducción propia: «irse».
 - Unas 9.500 entradas o categorías más: locuciones (*a l'inrevés*), palabras y nombres propios de Apertium que cambian en español (*Hongria*: «Hungría»), y 2.164 derivados regulares que remiten a su base (*estoneta*: «dim. de *estona*: rato»).
 - Vocabulario propio (`pipeline/data/vocabulary.tsv`): 322 palabras o sentidos nuevos, 41 sentidos que faltaban (*sota*: «bajo, debajo de»; *corder*, valenciano: «cordero»), el pasado perifrástico (*vaig dir*: «dije») y marcas regionales. Pendiente de que lo revise una persona catalanohablante.
+- Portada, índice de contenidos y referencia al índice del diccionario, que usan los Kindle antiguos.
 
 ### Corregido
 - Cada forma abre una sola entrada, que explica todas las palabras a las que puede pertenecer: *ha* muestra primero *haver* y después la risa; *empreses*, *empresa* y *emprendre*. Los verbos y las formas más frecuentes van delante; las excepciones revisadas a mano están en `pipeline/data/priority.tsv`.
@@ -46,4 +47,5 @@ Primera versión pública.
 - Pipeline reproducible (`pipeline/build.py`) con verificación programática del formato diccionario (EXTH: REF008000, ca→es).
 - Validación sobre tres obras reales (moderna y clásicas) documentada en `docs/validacion.md`.
 
+[1.1.0]: https://github.com/iggykimi/catalan-spanish-kindle-dictionary/releases/tag/v1.1.0
 [1.0.0]: https://github.com/iggykimi/catalan-spanish-kindle-dictionary/releases/tag/v1.0.0

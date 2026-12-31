@@ -26,16 +26,12 @@ THEMES = {
     },
 }
 
-# (title, subtitle, tokens, coverage %) — docs/validacion.md, v1.0.0
+# (title, subtitle, tokens, coverage %) — docs/validacion.md, v1.1.0
 COVERAGE = [
-    (
-        "Et vaig donar ulls i vas mirar les tenebres",
-        "Irene Solà · prosa contemporánea · 2023",
-        "51.547",
-        92.5,
-    ),
-    ("L'auca del senyor Esteve", "Santiago Rusiñol · clásico · 1907", "53.261", 89.3),
-    ("Arrels mortes", "pre-normativo · 1909", "14.920", 76.8),
+    ("Tres anglesos s'esbargeixen", "Jerome K. Jerome", "64.787", 95.8),
+    ("La creació d'Eva i altres contes", "Josep Carner", "24.917", 95.6),
+    ("El tresor del vell cavaller", "Erckmann-Chatrian", "46.760", 94.6),
+    ("L'auca del senyor Esteve", "Santiago Rusiñol · 1907", "52.457", 92.9),
 ]
 
 # Original text written for this figure (not from any book).
@@ -81,7 +77,7 @@ def bar(x, y, w, h, r, fill) -> str:
 
 
 def coverage(t: dict) -> str:
-    w, h = 760, 250
+    w, h = 760, 300
     x0, x1 = 340, 690  # 0 % and 100 %
     scale = (x1 - x0) / 100
     b = [
@@ -125,7 +121,7 @@ def coverage(t: dict) -> str:
     return svg(
         w,
         h,
-        "Cobertura del diccionario sobre tres obras reales: 92,5 %, 89,3 % y 76,8 %",
+        "Cobertura del diccionario sobre cuatro obras reales: entre el 92,9 % y el 95,8 %",
         b,
     )
 
@@ -146,19 +142,16 @@ def lookup(t: dict) -> str:
     for i, line in enumerate(PROSE):
         b.append(text(lx, ly + i * lh, line, t["text"]))
 
-    # Dictionary popup. Entry text is the real v1.0.0 entry for "anar".
+    # Dictionary popup. Entry text is the real v1.1.0 entry for "vaig".
     px, py, pw, ph = 68, 230, 284, 162
     b += [
         f'  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="6" fill="none" stroke="{t["line"]}" stroke-width="1.5"/>',
         text(px + 16, py + 22, "Diccionari català → español", t["muted"], 12),
         f'  <line x1="{px}" y1="{py + 34}" x2="{px + pw}" y2="{py + 34}" stroke="{t["line"]}" stroke-width="1"/>',
-        text(px + 16, py + 64, "anar", t["text"], 16, 600),
-        text(px + 58, py + 64, "/aˈna/ · verb", t["muted"], 12),
-        f'  <rect x="{px + pw - 96}" y="{py + 47}" width="82" height="24" rx="6" fill="none" stroke="{t["accent"]}" stroke-width="1.5"/>',
-        text(px + pw - 55, py + 63, "vaig → anar", t["text"], 12, anchor="middle"),
-        text(px + 16, py + 92, "Moure's d'un lloc a un altre.", t["muted"], 12),
-        text(px + 16, py + 118, "1. ir", t["text"], 13, 600),
-        text(px + 16, py + 140, "2. andar", t["text"], 13, 600),
+        text(px + 16, py + 62, "vaig", t["text"], 16, 600),
+        text(px + 16, py + 88, "v. (+ infinitivo) forma el pasado:", t["text"], 13),
+        text(px + 16, py + 107, "vaig dir: dije; (sin infinitivo) voy", t["text"], 13),
+        text(px + 16, py + 134, "forma de anar: ir, andar", t["text"], 13),
     ]
 
     # Explanation on the right; each step sits on the row it describes.
@@ -167,8 +160,8 @@ def lookup(t: dict) -> str:
         (hy - 5, "Mantienes pulsada «vaig»", "una forma conjugada, no el infinitivo"),
         (
             py + 59,
-            "El índice de formas la lleva al lema",
-            "vaig → anar, entre 1,1 millones de formas",
+            "El índice de formas la lleva a su entrada",
+            "vaig → anar, entre 1,4 millones de formas",
         ),
         (py + 129, "Y ves la traducción al español", "sin salir del libro"),
     ]
@@ -184,7 +177,7 @@ def lookup(t: dict) -> str:
     return svg(
         w,
         h,
-        "Pantalla esquemática de un Kindle: al pulsar «vaig» aparece la entrada «anar», traducida como ir, andar",
+        "Pantalla esquemática de un Kindle: al pulsar «vaig» aparece que forma el pasado y que es forma de «anar»: ir, andar",
         b,
     )
 

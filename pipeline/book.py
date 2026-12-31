@@ -6,12 +6,15 @@ import hashlib
 import html
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 
 from fetch import LOCK
 from mobi import Entry
 
+COVER = pathlib.Path(__file__).resolve().parent / "data" / "cover.jpg"
+IDENTIFIER = "catalan-spanish-kindle-dictionary"
 SOURCE_LANG, TARGET_LANG = "ca", "es"
 PAGE = """<html xmlns:idx="http://www.mobipocket.com/idx" xmlns:mbp="http://www.mobipocket.com/mbp">
 <head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/></head>
@@ -25,20 +28,35 @@ OPF = """<?xml version="1.0" encoding="utf-8"?>
 <dc-metadata xmlns:dc="http://purl.org/metadata/dublin_core">
 <dc:Title>{title}</dc:Title>
 <dc:Language>{source}</dc:Language>
-<dc:Identifier id="uid">catalan-spanish-kindle-dictionary</dc:Identifier>
+<dc:Identifier id="uid">{identifier}</dc:Identifier>
 <dc:Creator>catalan-spanish-kindle-dictionary</dc:Creator>
 <dc:Rights>GPL-3.0</dc:Rights>
 <dc:Subject BASICCode="REF008000">Dictionaries</dc:Subject>
 </dc-metadata>
+<meta name="cover" content="cover"/>
 <x-metadata>
 <output encoding="utf-8"></output>
 <DictionaryInLanguage>{source}</DictionaryInLanguage>
 <DictionaryOutLanguage>{target}</DictionaryOutLanguage>
 </x-metadata>
 </metadata>
-<manifest><item id="entries" href="entries.html" media-type="application/xhtml+xml"/></manifest>
-<spine><itemref idref="entries"/></spine>
+<manifest>
+<item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>
+<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+<item id="entries" href="entries.html" media-type="application/xhtml+xml"/>
+</manifest>
+<spine toc="ncx"><itemref idref="entries"/></spine>
+<guide><reference type="index" title="{title}" href="entries.html"/></guide>
 </package>
+"""
+NCX = """<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="{source}">
+<head><meta name="dtb:uid" content="{identifier}"/></head>
+<docTitle><text>{title}</text></docTitle>
+<navMap>
+<navPoint id="entries" playOrder="1"><navLabel><text>{title}</text></navLabel><content src="entries.html"/></navPoint>
+</navMap>
+</ncx>
 """
 
 
@@ -55,9 +73,11 @@ def write_book(entries: list[Entry], folder: pathlib.Path, title: str) -> pathli
                 f"{f'<idx:infl>{forms}</idx:infl>' if forms else ''}</idx:orth>{entry.body}</idx:entry>\n"
             )
         fh.write(after)
+    shutil.copyfile(COVER, folder / "cover.jpg")
+    values = {"title": html.escape(title), "identifier": IDENTIFIER, "source": SOURCE_LANG, "target": TARGET_LANG}
+    (folder / "toc.ncx").write_text(NCX.format(**values), encoding="utf-8", newline="\n")
     opf = folder / "dictionary.opf"
-    with open(opf, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(OPF.format(title=title, source=SOURCE_LANG, target=TARGET_LANG))
+    opf.write_text(OPF.format(**values), encoding="utf-8", newline="\n")
     return opf
 
 
