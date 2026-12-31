@@ -65,7 +65,7 @@ El diccionario combina tres proyectos libres; cada uno aporta lo que el otro no 
 
 | Fuente | Aporta | Licencia |
 |---|---|---|
-| [FreeDict / WikDict](https://freedict.org/) | Base bilingüe ca-es (27.000 lemas) | CC BY-SA 3.0 / GPL |
+| [FreeDict / WikDict](https://freedict.org/) | Base bilingüe ca-es (27.000 lemas) | CC BY-SA 4.0 / GPL (la v1.0.0 usa la edición anterior, CC BY-SA 3.0) |
 | [Softcatalà · catalan-dict-tools](https://github.com/Softcatala/catalan-dict-tools) | Morfología catalana (~900.000 formas) | LGPL 2.1 / GPL 2 |
 | [Apertium spa-cat](https://github.com/apertium/apertium-spa-cat) | +27.000 pares técnicos y cultos | GPL 2 |
 

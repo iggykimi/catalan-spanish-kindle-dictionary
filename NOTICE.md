@@ -6,7 +6,9 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 
 - **Qué aporta**: base bilingüe catalán→español (~27.000 lemas con definición).
 - **Origen**: https://freedict.org/ — paquete `cat-spa` (generado por WikDict, https://www.wikdict.com/, a partir de Wiktionary vía DBnary).
-- **Licencia**: Creative Commons Attribution-ShareAlike 3.0 Unported (declarada en el propio fichero `.ifo`) y GPL (packaging FreeDict). Ver `COPYING` del paquete original.
+- **Edición**: 2026.12.07. La v1.0.0 publicada usó la 2025.11.23, que se distribuía bajo CC BY-SA 3.0.
+- **Licencia**: Creative Commons Attribution-ShareAlike 4.0 International (declarada en el propio fichero `.ifo`) y GPL (packaging FreeDict). Ver `COPYING` del paquete original.
+- **Autoría**: © 2002-2026 Wiktionary contributors; © 2014-2026 Karl Bartel (WikDict).
 
 ## 2. Softcatalà · catalan-dict-tools
 

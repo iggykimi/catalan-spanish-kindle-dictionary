@@ -1,16 +1,16 @@
 {
   "sources": {
     "freedict": {
-      "version": "2025.11.23",
-      "licence": "CC BY-SA 3.0",
-      "url": "https://download.freedict.org/dictionaries/cat-spa/2025.11.23/freedict-cat-spa-2025.11.23.stardict.tar.xz",
-      "sha256": "222c44c2b4a53cd379e44c80ce7450fa392f748a529ca12b17a22bdbd2caf6d7"
+      "version": "2026.12.07",
+      "licence": "CC BY-SA 4.0",
+      "url": "https://download.freedict.org/dictionaries/cat-spa/2026.12.07/freedict-cat-spa-2026.12.07.stardict.tar.xz",
+      "sha256": "dce095bd871705d01b4b62a46ff62b3f77bc6bb15e10a21f3d17b7a66134f727"
     },
     "softcatala": {
-      "version": "8325c24044261b78c01749886b98b456e3649283",
+      "version": "5a90fd9eada715972ce03a63c9a20ba822a1c627",
       "licence": "LGPL-2.1 OR GPL-2.0",
-      "url": "https://raw.githubusercontent.com/Softcatala/catalan-dict-tools/8325c24044261b78c01749886b98b456e3649283/resultats/lt/diccionari.txt",
-      "sha256": "f4d41a0bf70ec75863d9269286822f8bd066b1ed03f4e2312d012f213f14c09c"
+      "url": "https://raw.githubusercontent.com/Softcatala/catalan-dict-tools/5a90fd9eada715972ce03a63c9a20ba822a1c627/resultats/lt/diccionari.txt",
+      "sha256": "c33b3e431587362177b3c07929355ac7654dabd077b6dc1e878b922600adf13e"
     },
     "apertium": {
       "version": "7635fe703b25455efc38e3c22a35b0f9af2a8790",
