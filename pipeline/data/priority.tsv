@@ -1,0 +1,98 @@
+# form	lemma[:kind] shown first	reason, or lemma frequency of the form in UD Catalan-AnCora
+# Reviewed by hand. Only the forms where the general order of merge.py is wrong.
+va	anar	AnCora anar 5278 va 3
+és	ser	AnCora ser 2122 és 59
+anys	any	AnCora any 857
+estat	ser	AnCora ser 506 estar 58 estat 41
+fa	fer	AnCora fer 417 fa 134
+pot	poder	AnCora poder 324 pot 1
+era	ser	AnCora ser 250 era 2
+nova	nou	AnCora nou 251 nova 1
+dit	dir	AnCora dir 182 dit 11
+vol	voler	AnCora voler 138 vol 11
+grans	gran	AnCora gran 143 grans 2
+poden	poder	AnCora poder 141
+joves	jove	AnCora jove 130
+fan	fer	AnCora fer 89
+ve	venir	AnCora venir 89 ve 1
+actes	acte	AnCora acte 57 acta 5
+regidor	regidor:N	AnCora regidor 68, as noun
+parc	parc:N	AnCora parc 64, as noun
+rector	rector:N	AnCora rector 16, as noun
+caixer	caixer:N	AnCora caixer 13, as noun
+mans	mà	AnCora mà 49
+posat	posar	AnCora posar 68 posat 2
+posa	posar	AnCora posar 44
+passa	passar	AnCora passar 70
+titular	titular:A	AnCora titular 44, as adjective
+escolar	escolar:A	AnCora escolar 14, as adjective
+drets	dret	AnCora dret 61
+alta	alt	AnCora alt 25 alta 1
+rebut	rebre	AnCora rebre 54 rebut 2
+recull	recollir	AnCora recollir 41 recull 12
+troba	trobar	AnCora trobar 50
+gràcies	gràcies:I	AnCora gràcies 50, as interjection
+volen	voler	AnCora voler 48
+volem	voler	AnCora voler 24
+podem	poder	AnCora poder 40
+sent	ser	AnCora ser 37 sentir 9
+creu	creure	AnCora creure 43 creu 2
+passada	passat	AnCora passat 39 passada 2
+vist	veure	AnCora veure 33 vist 7
+viu	viure	AnCora viure 31 viu 4
+deixat	deixar	AnCora deixar 37
+fos	ser	AnCora ser 30
+aigües	aigua	AnCora aigua 22
+termes	terme	AnCora terme 28
+clara	clar	AnCora clar 28
+ocupa	ocupar	AnCora ocupar 26 ocupa 1
+afecta	afectar	AnCora afectar 26
+passant	passar	AnCora passar 19 passant 5
+parlant	parlar	AnCora parlar 15
+basca	basc	AnCora basc 23
+esquerres	esquerra	the general order put "cebo" (esquer) first (AnCora esquerra 2)
+signat	signar	AnCora signar 17 signat 4
+feta	fer	participle; AnCora tags it as an adjective (AnCora fet 19)
+fetes	fer	participle; AnCora tags it as an adjective (AnCora fet 16 fer 3 feta 1)
+pres	prendre	AnCora prendre 13 pres 6
+basa	basar	AnCora basar 19
+converses	conversar	the noun has no entry and the verb gives its meaning (AnCora conversa 18)
+ulls	ull	AnCora ull 16
+resulta	resultar	AnCora resultar 17
+puja	pujar	AnCora pujar 14 puja 3
+quarta	quart	AnCora quart 17
+lleure	lleure:N	AnCora lleure 17, as noun
+assumptes	assumpte	AnCora assumpte 15
+sola	sol	AnCora sol 16
+seca	sec	AnCora sec 16
+comporta	comportar	AnCora comportar 16
+llargues	llarg	AnCora llarg 15
+estic	estar	AnCora estar 15
+espècies	espècie	AnCora espècie 12
+venia	venir	AnCora venir 2
+dic	dir	AnCora dir 12 dic 2
+fas	fer	2nd person of a very common verb; the noun is the musical note (AnCora fer 4)
+fes	fer	imperative of a very common verb; the fez and "fes" (split) are rare (AnCora fer 14)
+fem	fer	AnCora fer 11
+tens	tenir	2nd person of a very common verb; "tenso" is rare (AnCora tens 1)
+vas	anar	auxiliary of the past tense (vas dir); "vaso" is usually "got" (AnCora vas 1)
+ves	anar	imperative, spelled ves or vés; the other readings are rare
+vols	voler	2nd person of a very common verb; "vuelos" follows (AnCora vol 16)
+pots	poder	2nd person of a very common verb; "botes" follows (AnCora poder 4)
+cau	caure	AnCora caure 2
+cou	coure	the noun is a Spanish school acronym
+treu	treure	AnCora treure 6
+obre	obrir	AnCora obrir 9
+mira	mirar	AnCora mirar 4 mira 1
+espera	esperar	AnCora esperar 37 espera 1
+tira	tirar	AnCora tirar 3
+feu	fer	AnCora fer 1 feu 1
+tret	tret:N	AnCora tret 23 treure 5, as noun
+estalvi	estalvi:N	AnCora estalvi 5, as noun
+busca	buscar	AnCora buscar 13
+val	valer	AnCora valer 12
+pobles	poble	AnCora poble 16 pobla 6
+paga	pagar	AnCora pagar 11 paga 3
+lliures	lliure	AnCora lliure 14
+tocat	tocar	AnCora tocar 13 tocat 1
+nou	nou:A	AnCora nou 296: adjective 290, noun 6

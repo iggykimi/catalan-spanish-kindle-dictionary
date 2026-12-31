@@ -25,6 +25,10 @@ class Entry:
     forms: list[str] = field(default_factory=list)
     body: str = ""  # HTML as stored in the file
 
+    def lemmas(self) -> set[str]:
+        """Every word explained in the entry: they are the only text in bold."""
+        return {self.headword, *(plain_text(bold) for bold in re.findall(r"<b>(.*?)</b>", self.body))}
+
 
 @dataclass
 class Dictionary:

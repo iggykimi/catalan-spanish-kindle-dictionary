@@ -71,13 +71,9 @@ class Lookup:
         return [e for e in found if normalise(e.headword) == word] or found
 
 
-def covered_lemmas(entry: mobi.Entry) -> set[str]:
-    return {normalise(entry.headword)}
-
-
 def has_lemma(entry: mobi.Entry, lemma: str) -> bool:
     bare = lemma.removesuffix("-se")
-    return bool({bare, bare + "-se"} & covered_lemmas(entry))
+    return not {bare, bare + "-se"}.isdisjoint(normalise(word) for word in entry.lemmas())
 
 
 # --- Corpora ------------------------------------------------------------------
@@ -87,8 +83,8 @@ def read_book(path: pathlib.Path) -> str:
     return body.replace("_", " ")
 
 
-def read_ancora_words(path: pathlib.Path) -> Iterator[tuple[str, str]]:
-    """(word as printed, lemma) for words made of one content word plus function words."""
+def read_ancora_words(path: pathlib.Path) -> Iterator[tuple[str, str, str]]:
+    """(word as printed, lemma, part of speech) for words made of one content word plus function words."""
     for sentence in path.read_text(encoding="utf-8").split("\n\n"):
         printed, analyses = "", []
         for form, unit_analyses, space_after in _printed_units(sentence):
@@ -101,6 +97,10 @@ def read_ancora_words(path: pathlib.Path) -> Iterator[tuple[str, str]]:
                 yield from _content_word(printed, analyses)
                 printed, analyses = "", []
         yield from _content_word(printed, analyses)
+
+
+def read_ancora(work: pathlib.Path) -> list[tuple[str, str, str]]:
+    return [word for name in ANCORA for word in read_ancora_words(source_path(work, name))]
 
 
 def _printed_units(sentence: str) -> list[tuple[str, list[tuple[str, str]], bool]]:
@@ -122,10 +122,10 @@ def _printed_units(sentence: str) -> list[tuple[str, list[tuple[str, str]], bool
     return units
 
 
-def _content_word(printed: str, analyses: list[tuple[str, str]]) -> Iterator[tuple[str, str]]:
-    content = [lemma for lemma, pos in analyses if pos in CONTENT_WORDS]
+def _content_word(printed: str, analyses: list[tuple[str, str]]) -> Iterator[tuple[str, str, str]]:
+    content = [(lemma, pos) for lemma, pos in analyses if pos in CONTENT_WORDS]
     if len(content) == 1 and TOKEN.fullmatch(printed) and not printed.endswith(("'", "’")):
-        yield normalise(printed), content[0].lower()
+        yield normalise(printed), content[0][0].lower(), content[0][1]
 
 
 # --- Metrics --------------------------------------------------------------------
@@ -134,12 +134,29 @@ def coverage(lookup: Lookup, tokens: list[str]) -> float:
     return sum(n for word, n in counts.items() if lookup.reached(word)) / len(tokens)
 
 
-def lemma_accuracy(lookup: Lookup, words: list[tuple[str, str]]) -> float:
+def lemma_accuracy(lookup: Lookup, words: list[tuple[str, str, str]]) -> float:
     counts = collections.Counter(words)
     good = sum(
-        n for (word, lemma), n in counts.items() if any(has_lemma(entry, lemma) for entry in lookup.opened(word))
+        n for (word, lemma, _), n in counts.items() if any(has_lemma(entry, lemma) for entry in lookup.opened(word))
     )
     return good / len(words)
+
+
+def print_homographs(lookup: Lookup, words: list[tuple[str, str, str]], top: int) -> None:
+    """The most frequent words whose entry explains several: what they mean in AnCora
+    against what the entry shows first. This is the evidence behind data/priority.tsv."""
+    analyses: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for word, lemma, pos in words:
+        analyses[word][f"{lemma}:{pos}"] += 1
+    shown = 0
+    for word, counts in sorted(analyses.items(), key=lambda item: -item[1].total()):
+        for entry in lookup.opened(word)[:1]:
+            if len(entry.lemmas()) > 1 or entry.body.count('class="grammar"') > 1:
+                seen = " ".join(f"{name}={n}" for name, n in counts.most_common(4))
+                print(f"{word}\t{seen}\t{mobi.plain_text(re.sub(r'/[^<]*/', '', entry.body))[:90]}")
+                shown += 1
+        if shown == top:
+            return
 
 
 def read_entries(path: pathlib.Path) -> list[mobi.Entry]:
@@ -151,9 +168,13 @@ def main() -> None:
     ap.add_argument("dictionary", type=pathlib.Path)
     ap.add_argument("--work", type=pathlib.Path, default=DEFAULT_WORK)
     ap.add_argument("--extra", type=pathlib.Path, action="append", default=[], help="another UTF-8 text to measure")
+    ap.add_argument("--homographs", type=int, metavar="N", help="list the N most frequent homographs and stop")
     args = ap.parse_args()
 
     lookup = Lookup(read_entries(args.dictionary))
+    if args.homographs:
+        print_homographs(lookup, read_ancora(args.work), args.homographs)
+        return
     print(f"[coverage] {args.dictionary.name}")
     texts = {name: read_book(source_path(args.work, name)) for name in BOOKS}
     texts["ancora"] = "\n".join(
@@ -171,7 +192,7 @@ def main() -> None:
     for size in (1000, 5000):
         found = sum(bool(lookup.reached(normalise(word))) for word in ranking[:size])
         print(f"  opensubtitles   {size:>9,} words   {found / size:7.2%}")
-    words = [pair for name in ANCORA for pair in read_ancora_words(source_path(args.work, name))]
+    words = read_ancora(args.work)
     print(f"  ancora lemma    {len(words):>9,} words   {lemma_accuracy(lookup, words):7.2%}")
 
 

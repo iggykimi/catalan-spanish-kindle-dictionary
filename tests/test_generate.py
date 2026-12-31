@@ -20,9 +20,7 @@ def test_words_from_apertium_get_apostrophe_forms(make_dictionary):
 
 
 def test_numbered_lemmas_are_the_same_word(make_dictionary):
-    entries = make_dictionary(
-        freedict=[("cas", "noun, male", "caso")], softcatala=["cas cas_1 NCMS000", "casos cas_1 NCMP000"]
-    )
+    entries = make_dictionary(freedict=[("cas", "n", "caso")], softcatala=["cas cas_1 NCMS000", "casos cas_1 NCMP000"])
     assert "casos" in forms(entries, "cas")
 
 
@@ -76,10 +74,10 @@ def test_apertium_pronouns_prepositions_and_interjections_are_used(make_dictiona
 def test_accent_variants_never_take_the_word_of_another_lemma(make_dictionary):
     entries = make_dictionary(
         freedict=[
-            ("vendre", "verb", "vender"),
-            ("mà", "noun, female", "mano"),
-            ("cafè", "noun, male", "café"),
-            ("cubà", "noun, male", "cubano"),
+            ("vendre", "v", "vender"),
+            ("mà", "n", "mano"),
+            ("cafè", "n", "café"),
+            ("cubà", "n", "cubano"),
         ],
         softcatala=[
             "venguin vendre VMSP3P00",
@@ -100,7 +98,7 @@ def test_accent_variants_never_take_the_word_of_another_lemma(make_dictionary):
 
 def test_common_nouns_do_not_take_n(make_dictionary):
     entries = make_dictionary(
-        freedict=[("amic", "noun, male", "amigo"), ("obrir", "verb", "abrir"), ("Antoni", "noun", "Antonio")],
+        freedict=[("amic", "n", "amigo"), ("obrir", "v", "abrir"), ("Antoni", "n", "Antonio")],
         softcatala=[
             "amic amic NCMS000",
             "amics amic NCMP000",
@@ -123,6 +121,6 @@ def test_sobte_is_not_a_fright(make_dictionary):
 def test_long_paradigms_are_not_cut(make_dictionary):
     endings = [a + b for a in "abcdefghijklmnopqrst" for b in "abcdefghijklmnopqrstuvwxy"]
     paradigm = [f"obr{e} obrir VMIP3S00" for e in endings] + ["obrírem-incommensurable obrir VMIF1P00"]
-    entries = make_dictionary(freedict=[("obrir", "verb", "abrir")], softcatala=paradigm)
+    entries = make_dictionary(freedict=[("obrir", "v", "abrir")], softcatala=paradigm)
     assert {f"s'obr{e}" for e in endings} <= forms(entries, "obrir")
     assert "obrírem-incommensurable" in forms(entries, "obrir")

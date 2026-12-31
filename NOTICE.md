@@ -22,12 +22,18 @@ Este proyecto combina datos de terceros. Cada fuente conserva su licencia origin
 - **Origen**: https://github.com/apertium/apertium-spa-cat — fichero `apertium-spa-cat.spa-cat.metadix`.
 - **Licencia**: GPL 2 (fichero `COPYING` del repositorio).
 
-## 4. Herramientas de compilación (no redistribuidas)
+## 4. Corpus de evaluación (no incluidos en el diccionario)
+
+- **UD Catalan-AnCora** — https://github.com/UniversalDependencies/UD_Catalan-AnCora — CC BY 4.0. Sirve para medir; `pipeline/data/priority.tsv` cita recuentos de frecuencia obtenidos de él.
+- **FrequencyWords (OpenSubtitles 2018)** — https://github.com/hermitdave/FrequencyWords — CC BY-SA 4.0. Solo para medir.
+- **Project Gutenberg** — textos catalanes en dominio público en EE. UU. Solo para medir.
+
+## 5. Herramientas de compilación (no redistribuidas)
 
 - **pyglossary** — https://github.com/ilius/pyglossary — GPL-3.0. Se instala por pip; no se incluye en este repo.
 - **Amazon KindleGen v2.9** — herramienta propietaria de Amazon usada solo localmente para compilar el `.mobi`. **No se redistribuye** con este proyecto: cada usuario debe descargarla por su cuenta. Este proyecto no está afiliado a Amazon.
 
-## 5. Imágenes
+## 6. Imágenes
 
 - `docs/img/kindle-paperwhite.jpg`: recorte de «Amazon Kindle Paperwhite 5 Eleventh Generation (C2V2L3) 6-inch e-reader», de WrS.tm.pl, publicada en dominio público en Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Amazon_Kindle_Paperwhite_5_Eleventh_Generation_(C2V2L3)_6-inch_e-reader.jpg
 - `docs/img/lookup-light.svg`, `docs/img/lookup-dark.svg`, `docs/img/cobertura-light.svg` y `docs/img/cobertura-dark.svg`: obra propia, GPL-3.0 como el resto del proyecto. Se generan con `docs/img/make_figures.py`. El texto catalán de la pantalla de ejemplo es original, escrito para la figura.

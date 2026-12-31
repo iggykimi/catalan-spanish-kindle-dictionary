@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import mobi
 
 HERE = pathlib.Path(__file__).resolve().parent
-CONTROL_WORDS = HERE / "control_words.tsv"
+CONTROL_WORDS = HERE / "data" / "control_words.tsv"
 EXTH_SUBJECT, EXTH_SUBJECT_CODE, EXTH_LANGUAGE_IN, EXTH_LANGUAGE_OUT = 105, 110, 531, 532
 
 
@@ -90,7 +90,7 @@ def check_control_words(dictionary: mobi.Dictionary, words: list[tuple[str, str]
     for entry in dictionary.entries:
         for label in {entry.headword.lower(), *(form.lower() for form in entry.forms)}:
             opens[label].append(entry)
-    return [(word, lemma) for word, lemma in words if not any(e.headword == lemma for e in opens[word])]
+    return [(word, lemma) for word, lemma in words if not any(lemma in e.lemmas() for e in opens[word])]
 
 
 def check_metadata(dictionary: mobi.Dictionary) -> list[str]:

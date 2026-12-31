@@ -10,6 +10,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 - `pipeline/coverage.py`: mide la cobertura sobre corpus públicos, del texto generado o del `.mobi`.
 
 ### Corregido
+- Cada forma abre una sola entrada, que explica todas las palabras a las que puede pertenecer: *ha* muestra primero *haver* y después la risa; *empreses*, *empresa* y *emprendre*. Los verbos y las formas más frecuentes van delante; las excepciones revisadas a mano están en `pipeline/data/priority.tsv`.
 - Las palabras de Apertium también tienen formas con apóstrofe (*l'autor*, *l'inici*).
 - Plurales de lemas que Softcatalà numera (*casos*, *nits*, *claus*, *ordres*).
 - *m'ho*, *t'ho*, *s'ho* y otras formas del suplemento que se perdían si la palabra ya existía.

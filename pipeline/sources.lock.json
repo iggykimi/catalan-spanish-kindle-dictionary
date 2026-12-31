@@ -3,8 +3,8 @@
     "freedict": {
       "version": "2026.12.07",
       "licence": "CC BY-SA 4.0",
-      "url": "https://download.freedict.org/dictionaries/cat-spa/2026.12.07/freedict-cat-spa-2026.12.07.stardict.tar.xz",
-      "sha256": "dce095bd871705d01b4b62a46ff62b3f77bc6bb15e10a21f3d17b7a66134f727"
+      "url": "https://download.freedict.org/dictionaries/cat-spa/2026.12.07/freedict-cat-spa-2026.12.07.src.tar.xz",
+      "sha256": "807d59548703d7399978922c3c3ef06325c15ca9f8ca6665a83b12a1768c4e4c"
     },
     "softcatala": {
       "version": "5a90fd9eada715972ce03a63c9a20ba822a1c627",

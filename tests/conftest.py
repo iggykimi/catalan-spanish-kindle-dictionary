@@ -1,6 +1,4 @@
-import gzip
 import io
-import struct
 import tarfile
 
 import build
@@ -11,19 +9,19 @@ from fetch import source_path
 METADIX = '<dictionary><section id="main" type="standard">{}</section></dictionary>'
 
 
-def freedict_archive(entries: list[tuple[str, str]]) -> bytes:
-    """A StarDict archive with the layout FreeDict publishes."""
-    index, text = b"", b""
-    for headword, body in entries:
-        raw = body.encode("utf-8")
-        index += headword.encode("utf-8") + b"\0" + struct.pack(">2I", len(text), len(raw))
-        text += raw
+def freedict_archive(entries: list[tuple[str, str, str]]) -> bytes:
+    """A TEI source archive with the layout FreeDict publishes."""
+    body = "".join(
+        f"<entry><form><orth>{head}</orth></form><gramGrp><pos>{pos}</pos></gramGrp>"
+        f'<sense><cit type="trans"><quote>{spanish}</quote></cit></sense></entry>'
+        for head, pos, spanish in entries
+    )
+    tei = f'<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body>{body}</body></text></TEI>'.encode()
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:xz") as tar:
-        for name, data in (("cat-spa.idx.gz", gzip.compress(index)), ("cat-spa.dict", text)):
-            info = tarfile.TarInfo(f"cat-spa/{name}")
-            info.size = len(data)
-            tar.addfile(info, io.BytesIO(data))
+        info = tarfile.TarInfo("cat-spa/cat-spa.tei")
+        info.size = len(tei)
+        tar.addfile(info, io.BytesIO(tei))
     return out.getvalue()
 
 
@@ -37,12 +35,8 @@ def make_dictionary(tmp_path):
     """Run the whole text stage on a handful of source lines and read its output."""
 
     def make(*, freedict=(), softcatala=(), apertium=()) -> list[validate.mobi.Entry]:
-        base = [
-            (head, f'<div><font class="grammar" color="green">{pos}</font></div><div>{es}</div>')
-            for head, pos, es in freedict
-        ]
         files = {
-            "freedict": freedict_archive(base),
+            "freedict": freedict_archive(freedict),
             "softcatala": "\n".join(softcatala).encode("utf-8"),
             "apertium": METADIX.format("".join(apertium)).encode("utf-8"),
         }

@@ -3,17 +3,18 @@
 
 Pipeline stages:
   1. morphology   - load lemma->forms map from the Softcatala dictionary
-  2. base         - read the FreeDict cat-spa StarDict
+  2. base         - read the FreeDict cat-spa TEI source
   3. supplements  - contractions, weak pronouns, gap-filling lemmas
   4. apertium     - add the Apertium spa-cat pairs the base lacks
   5. inflections  - attach Softcatala inflected forms as lookup variants
   6. elisions     - apostrophe clitic variants per part of speech
   7. accents      - the same forms typed without accents
-  8. mobi         - compile with kindlegen, then validate the compiled file
+  8. merge        - one entry per form, with every word it can belong to
+  9. mobi         - compile with kindlegen, then validate the compiled file
 
 Usage:
   python fetch.py                     # once: download and verify the sources
-  python build.py --stage text        # stages 1-7, no compiler needed
+  python build.py --stage text        # stages 1-8, no compiler needed
   python build.py --kindlegen PATH    # full pipeline
   python build.py --stage mobi --kindlegen PATH
 """
@@ -22,19 +23,21 @@ from __future__ import annotations
 
 import argparse
 import collections
-import gzip
+import html
 import pathlib
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tarfile
 import unicodedata
+import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 
+import merge
 import validate
 from fetch import DEFAULT_WORK, source_path
+from merge import Block, Word
 from mobi import Entry
 
 VERSION = "1.1.0-dev"
@@ -48,30 +51,46 @@ SINGULAR_ELISIONS = ("l'", "d'")
 # n'Antoni (personal article) and, in old prose, n'el, n'aquell (en el, en aquell)
 NAME_ELISIONS = ("l'", "d'", "n'")
 PLURAL_ELISIONS = ("d'",)
-# Apertium parts of speech that are used, and how they are shown
-POS_LABEL = {
-    "n": "nom",
-    "adj": "adjectiu",
-    "vblex": "verb",
-    "vbmod": "verb",
-    "vbser": "verb",
-    "vbhaver": "verb",
-    "adv": "adverbi",
-    "preadv": "adverbi",
-    "prn": "pronom",
-    "rel": "pronom relatiu",
-    "det": "determinant",
-    "num": "numeral",
-    "pr": "preposició",
-    "cnjadv": "conjunció",
-    "cnjcoo": "conjunció",
-    "cnjsub": "conjunció",
-    "ij": "interjecció",
+# Apertium part of speech -> (how it is shown, first letter of its Softcatalà tag)
+APERTIUM_POS = {
+    "n": ("nom", "N"),
+    "adj": ("adjectiu", "A"),
+    "vblex": ("verb", "V"),
+    "vbmod": ("verb", "V"),
+    "vbser": ("verb", "V"),
+    "vbhaver": ("verb", "V"),
+    "adv": ("adverbi", "R"),
+    "preadv": ("adverbi", "R"),
+    "prn": ("pronom", "P"),
+    "rel": ("pronom relatiu", "P"),
+    "det": ("determinant", "D"),
+    "num": ("numeral", "D"),
+    "pr": ("preposició", "S"),
+    "cnjadv": ("conjunció", "C"),
+    "cnjcoo": ("conjunció", "C"),
+    "cnjsub": ("conjunció", "C"),
+    "ij": ("interjecció", "I"),
 }
+# The same for FreeDict; what is not listed is shown as it comes
+FREEDICT_POS = {
+    "n": ("noun", "N"),
+    "pn": ("proper noun", "N"),
+    "v": ("verb", "V"),
+    "adj": ("adjective", "A"),
+    "adv": ("adverb", "R"),
+    "pronoun": ("pronoun", "P"),
+    "number": ("number", "D"),
+    "article": ("article", "D"),
+    "preposition": ("preposition", "S"),
+    "conjunction": ("conjunction", "C"),
+    "contraction": ("contraction", "S"),
+    "Interjection": ("interjection", "I"),
+}
+FREEDICT_GENDER = {"masc": "male", "fem": "female", "neut": "neuter"}
 
 
-def grammar(tag: str, text: str) -> str:
-    return f'<div><font class="grammar" color="green">{tag}</font></div>{text}'
+def plain_block(kind: str, grammar: str, glosses: list[str]) -> Block:
+    return Block(kind, grammar, f"<div>{', '.join(glosses)}</div>", glosses)
 
 
 # --- Stage 1: morphology -----------------------------------------------------
@@ -102,21 +121,45 @@ def load_morphology(path: pathlib.Path) -> Morphology:
 
 
 # --- Stage 2: base bilingual -------------------------------------------------
-def load_base(path: pathlib.Path) -> list[Entry]:
+def load_base(path: pathlib.Path) -> list[Word]:
     print("[base] loading", path.name)
     with tarfile.open(path) as tar:
-        members = {pathlib.PurePosixPath(m.name).name: m for m in tar.getmembers() if m.isfile()}
-        index = gzip.decompress(tar.extractfile(members["cat-spa.idx.gz"]).read())
-        text = tar.extractfile(members["cat-spa.dict"]).read()
-    entries = []
-    at = 0
-    while at < len(index):
-        end = index.index(b"\0", at)
-        offset, size = struct.unpack_from(">2I", index, end + 1)
-        entries.append(Entry(index[at:end].decode("utf-8"), [], text[offset : offset + size].decode("utf-8")))
-        at = end + 9
-    print(f"[base] {len(entries)} entries")
-    return entries
+        member = next(m for m in tar.getmembers() if m.name.endswith("/cat-spa.tei"))
+        root = ElementTree.parse(tar.extractfile(member)).getroot()
+    tei = "{http://www.tei-c.org/ns/1.0}"
+    words = []
+    for entry in root.iter(f"{tei}entry"):
+        pos, gender = entry.findtext(f".//{tei}pos", ""), entry.findtext(f".//{tei}gen", "")
+        shown, kind = FREEDICT_POS.get(pos, (pos, ""))
+        senses = [
+            (
+                [html.escape(quote.text, quote=False) for quote in sense.iterfind(f"{tei}cit/{tei}quote")],
+                [html.escape(definition.text, quote=False) for definition in sense.iter(f"{tei}def")],
+            )
+            for sense in entry.iterfind(f"{tei}sense")
+        ]
+        block = Block(
+            kind,
+            ", ".join(filter(None, (shown, FREEDICT_GENDER.get(gender, gender)))),
+            render_senses(senses),
+            [translation for translations, _ in senses for translation in translations],
+            ", ".join(html.escape(pron.text, quote=False) for pron in entry.iter(f"{tei}pron")),
+        )
+        words.append(Word(entry.findtext(f".//{tei}orth"), [], [block]))
+    print(f"[base] {len(words)} entries")
+    return words
+
+
+def render_senses(senses: list[tuple[list[str], list[str]]]) -> str:
+    """Translations first, then the Catalan definitions that tell the senses apart."""
+
+    def lines(texts: list[str]) -> str:
+        if len(texts) < 2:
+            return "".join(f"<div>{text}</div>" for text in texts)
+        return "<ol>" + "".join(f"<li>{text}</li>" for text in texts) + "</ol>"
+
+    rendered = [lines(translations) + lines(definitions) for translations, definitions in senses]
+    return rendered[0] if len(rendered) == 1 else "<ol>" + "".join(f"<li>{sense}</li>" for sense in rendered) + "</ol>"
 
 
 # --- Stage 3: manual supplement ----------------------------------------------
@@ -150,16 +193,17 @@ GAP_LEMMAS = {
 }
 
 
-def apply_supplement(entries: list[Entry]) -> None:
+def apply_supplement(entries: list[Word]) -> None:
     by_head = {entry.headword.lower(): entry for entry in reversed(entries)}
+    kinds = {"verb": "V", "nom masculí": "N", "pronom": "P", "contracció": "S", "article/pronom": "D"}
     for head, variants, (tag, gloss) in SUPPLEMENT:
         if head in by_head:
             by_head[head].forms.extend(variants)
         else:
-            entries.append(Entry(head, list(variants), grammar(tag, gloss)))
+            entries.append(Word(head, list(variants), [plain_block(kinds.get(tag, "R"), tag, [gloss])]))
     for lemma, (tag, gloss) in GAP_LEMMAS.items():
         if lemma not in by_head:
-            entries.append(Entry(lemma, [], grammar(tag, gloss)))
+            entries.append(Word(lemma, [], [plain_block(kinds[tag], tag, [gloss])]))
     print(f"[supplement] total entries now {len(entries)}")
 
 
@@ -182,14 +226,14 @@ def parse_apertium(metadix_text: str) -> list[tuple[str, list[str], str, bool]]:
     return pairs
 
 
-def apply_apertium(entries: list[Entry], path: pathlib.Path, words: set[str]) -> None:
+def apply_apertium(entries: list[Word], path: pathlib.Path, words: set[str]) -> None:
     print("[apertium] parsing", path.name)
     heads = {entry.headword.lower() for entry in entries}
     # word -> label -> translations, each marked as valid from Catalan or not
-    found: dict[str, dict[str, dict[str, bool]]] = {}
+    found: dict[str, dict[tuple[str, str], dict[str, bool]]] = {}
     for catalan, tags, spanish, from_catalan in parse_apertium(path.read_text(encoding="utf-8")):
         word = catalan.lower()
-        label = next((POS_LABEL[tag] for tag in tags if tag in POS_LABEL), None)
+        label = next((APERTIUM_POS[tag] for tag in tags if tag in APERTIUM_POS), None)
         if not label or "np" in tags or "top" in tags or word in heads:
             continue
         if " " in word or len(word) < 2 or word not in words:
@@ -202,16 +246,16 @@ def apply_apertium(entries: list[Entry], path: pathlib.Path, words: set[str]) ->
         has_valid = any(valid for translations in by_label.values() for valid in translations.values())
         if not has_valid:
             only_from_spanish.append(word)
-        for label, translations in by_label.items():
+        for (label, kind), translations in by_label.items():
             shown = [spanish for spanish, valid in translations.items() if valid or not has_valid]
             if shown:
-                entries.append(Entry(word, [], grammar(label, ", ".join(shown))))
+                entries.append(Word(word, [], [plain_block(kind, label, shown)]))
     print(f"[apertium] {len(found)} new words")
     print(f"[apertium] {len(only_from_spanish)} only have a Spanish->Catalan pair: {', '.join(only_from_spanish)}")
 
 
 # --- Stage 5: inflection variants -------------------------------------------
-def apply_inflections(entries: list[Entry], morphology: Morphology) -> None:
+def apply_inflections(entries: list[Word], morphology: Morphology) -> None:
     for entry in entries:
         entry.forms.extend(sorted(morphology.forms(entry.headword)))
     print("[inflections] done")
@@ -227,10 +271,10 @@ def elisions(tag: str) -> tuple[str, ...]:
     return PLURAL_ELISIONS if number == "P" else SINGULAR_ELISIONS
 
 
-def apply_elisions(entries: list[Entry], morphology: Morphology) -> None:
+def apply_elisions(entries: list[Word], morphology: Morphology) -> None:
     for entry in entries:
         tags_of = morphology.forms(entry.headword)
-        default = {"V" if ">verb<" in entry.body else "N"}
+        default = {entry.blocks[0].kind or "N"}
         for form in [entry.headword, *entry.forms]:
             if "'" in form or form[0] not in VOWELS:
                 continue
@@ -244,7 +288,7 @@ def strip_accents(word: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", word) if unicodedata.category(c) != "Mn")
 
 
-def apply_accents(entries: list[Entry], words: set[str]) -> None:
+def apply_accents(entries: list[Word], words: set[str]) -> None:
     """Old spellings and accents left out. Skipped when the result is another word: mà, ma."""
     known = {word.lower() for word in words}
     for entry in entries:
@@ -255,7 +299,7 @@ def apply_accents(entries: list[Entry], words: set[str]) -> None:
     print("[accents] done")
 
 
-def drop_repeated_forms(entries: list[Entry]) -> None:
+def drop_repeated_forms(entries: list[Word]) -> None:
     for entry in entries:
         seen = {entry.headword.lower()}
         entry.forms = [f for f in entry.forms if not (f.lower() in seen or seen.add(f.lower()))]
@@ -324,7 +368,8 @@ def run_kindlegen(kindlegen: pathlib.Path, oebps: pathlib.Path, out: pathlib.Pat
 
 
 # --- Main -----------------------------------------------------------------------
-def generate(work: pathlib.Path) -> list[Entry]:
+def load_words(work: pathlib.Path) -> tuple[list[Word], Morphology]:
+    """Stages 1-7: every word with its translations and lookup forms."""
     morphology = load_morphology(source_path(work, "softcatala"))
     entries = load_base(source_path(work, "freedict"))
     apply_supplement(entries)
@@ -333,7 +378,14 @@ def generate(work: pathlib.Path) -> list[Entry]:
     apply_elisions(entries, morphology)
     apply_accents(entries, morphology.words)
     drop_repeated_forms(entries)
-    return entries
+    return entries, morphology
+
+
+def generate(work: pathlib.Path) -> list[Entry]:
+    entries, morphology = load_words(work)
+    merged = merge.merge(entries, morphology.forms, merge.read_priority())
+    print(f"[merge] {len(merged)} entries, {sum(len(e.forms) for e in merged)} forms")
+    return merged
 
 
 def compile_mobi(kindlegen: pathlib.Path, tabfile: pathlib.Path, out: pathlib.Path) -> None:
