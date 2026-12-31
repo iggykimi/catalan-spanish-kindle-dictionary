@@ -170,6 +170,6 @@ def _render(blocks: list[Block]) -> str:
 
 
 def _letters(label: str) -> str:
-    """The word behind an apostrophe or accent variant: s'ha -> ha, cafè -> cafe."""
-    bare = re.sub(r"^[ldnsmt]'", "", label)
+    """The word behind a variant: s'ha -> ha, cafè -> cafe, sent-ho -> sent."""
+    bare = re.sub(r"^[ldnsmt]'|(?<=\w\w)['-].*$", "", label)
     return "".join(c for c in unicodedata.normalize("NFD", bare) if unicodedata.category(c) != "Mn")

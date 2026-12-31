@@ -1,5 +1,6 @@
 """One test per defect found in the v1.0.0 pipeline, all through the real text stage."""
 
+import enclitics
 import mobi
 from conftest import pair
 
@@ -124,3 +125,24 @@ def test_long_paradigms_are_not_cut(make_dictionary):
     entries = make_dictionary(freedict=[("obrir", "v", "abrir")], softcatala=paradigm)
     assert {f"s'obr{e}" for e in endings} <= forms(entries, "obrir")
     assert "obrírem-incommensurable" in forms(entries, "obrir")
+
+
+def test_enclitics_follow_the_ending_of_the_verb():
+    def attached(form, tag, level="simple", lemma="parlar"):
+        return set(enclitics.with_enclitics(lemma, form, {tag}, level))
+
+    assert {"dir-li", "dir-ho", "dir-me"} <= attached("dir", "VMN00000")
+    assert {"mira'l", "mira'm", "mira-la"} <= attached("mira", "VMM02S00")
+    assert {"mireu-lo", "mireu-vos"} <= attached("mireu", "VMM02P00")
+    assert "mira-lo" not in attached("mira", "VMM02S00")
+    assert "d'obrir-la" in attached("obrir", "VMN00000")
+    assert {"anar-se'n", "d'anar-hi"} <= attached("anar", "VMN00000", "double")
+    assert {"dona-me'l", "dona'ns-en"} <= attached("dona", "VMM02S00", "double", "donar")
+    assert "parla-me'l" not in attached("parla", "VMM02S00", "double")
+    assert not attached("parla", "VMIP3S00", "double")
+
+
+def test_anar_se_n_has_its_own_meaning(make_dictionary):
+    entries = make_dictionary(freedict=[("anar", "v", "ir")], softcatala=["anar anar VMN00000", "vés anar VMM02S00"])
+    assert "irse" in text(entries, "anar-se'n")
+    assert "vés-te'n" in forms(entries, "anar-se'n")

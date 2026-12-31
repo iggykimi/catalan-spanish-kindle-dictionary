@@ -5,8 +5,9 @@ Reads either a compiled .mobi or the tabfile written by build.py.
 The corpora are only measured, never copied into the dictionary; download them
 with `python fetch.py --evaluation`.
 
-Two numbers are reported:
+Three numbers are reported:
   coverage   tokens that open some entry, over every token (names included)
+  enclitics  the same, over verbs with pronouns attached (dir-li, mira'l) in the novels
   lemma      content words of UD AnCora whose entry is the one of their annotated
              lemma, and is not hidden behind another entry spelled like the word
 
@@ -33,6 +34,8 @@ ANCORA = ("ancora-train", "ancora-dev", "ancora-test")
 CONTENT_WORDS = {"NOUN", "VERB", "AUX", "ADJ", "ADV"}
 LETTER = "A-Za-zÀ-ÖØ-öø-ÿĿŀ"
 TOKEN = re.compile(rf"[{LETTER}](?:[{LETTER}]|·(?=[lL])|(?<=[lL])\.(?=[lL])|['’](?=[{LETTER}])|-(?=[{LETTER}]))*['’]?")
+
+ENCLITIC = "[-'](?:[mts]|ns|ls?|n|me|te|se|nos|vos|us|lo|la|los|les|li|ho|hi|ne|en|els?)(?=[-']|$)"
 
 
 def normalise(word: str) -> str:
@@ -74,6 +77,12 @@ class Lookup:
 def has_lemma(entry: mobi.Entry, lemma: str) -> bool:
     bare = lemma.removesuffix("-se")
     return not {bare, bare + "-se"}.isdisjoint(normalise(word) for word in entry.lemmas())
+
+
+def split_enclitics(token: str) -> str | None:
+    """`dir` for `dir-li`; None for a token without pronouns attached."""
+    match = re.fullmatch(rf"(?:[dl]')?([{LETTER}]+?)({ENCLITIC})+", token)
+    return match and match[1]
 
 
 # --- Corpora ------------------------------------------------------------------
@@ -187,6 +196,14 @@ def main() -> None:
     for name, text in texts.items():
         tokens = tokenise(text)
         print(f"  {name:<16}{len(tokens):>9,} tokens  {coverage(lookup, tokens):7.2%}")
+
+    attached = []
+    for name in BOOKS:
+        for token in tokenise(texts[name]):
+            verb = split_enclitics(token)
+            if verb and any("<i>v.</i>" in entry.body or "forma de" in entry.body for entry in lookup.reached(verb)):
+                attached.append(token)
+    print(f"  enclitics       {len(attached):>9,} tokens  {coverage(lookup, attached):7.2%}")
 
     ranking = [line.split()[0] for line in source_path(args.work, "opensubtitles").open(encoding="utf-8")]
     for size in (1000, 5000):

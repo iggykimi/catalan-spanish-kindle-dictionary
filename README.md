@@ -91,6 +91,7 @@ cd pipeline
 python fetch.py                                      # descarga y verifica las fuentes
 python build.py                                      # genera el diccionario sin compilar
 python build.py --kindling RUTA/kindling-cli.exe     # genera, compila y valida (pendiente de verificar)
+python build.py --enclitics double                   # añade dir-li, mira'l, anar-se'n (sin probar en Kindle)
 python validate.py diccionario.mobi work/out/*.txt   # compara un .mobi con su texto de origen
 python fetch.py --evaluation                         # corpus públicos para medir
 python coverage.py diccionario.mobi                  # cobertura sobre esos corpus

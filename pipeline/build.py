@@ -33,6 +33,7 @@ import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 
 import book
+import enclitics
 import merge
 import validate
 from fetch import DEFAULT_WORK, source_path
@@ -204,6 +205,13 @@ SUPPLEMENT = [
     ("en", ["n'en", "l'en", "m'en", "t'en", "s'en"], "pron.", "de ello"),
     ("se", ["se'n", "s'en"], "pron.", "se; se'n va: se va"),
     ("es", [], "pron.", "se"),
+    (
+        "anar-se'n",
+        "anar-me'n anar-te'n anar-nos-en anar-vos-en anant-se'n anant-me'n vés-te'n ves-te'n "
+        "vagi-se'n vagin-se'n anem-nos-en aneu-vos-en d'anar-se'n d'anar-me'n".split(),
+        "v.",
+        "irse, marcharse",
+    ),
     ("ben", [], "adv.", "bien, muy"),
     ("prop", [], "adv.", "cerca; de prop: de cerca"),
     ("sobte", [], "loc. adv.", "de sobte: de repente"),
@@ -300,6 +308,14 @@ def apply_inflections(entries: list[Word], morphology: Morphology) -> None:
     print("[inflections] done")
 
 
+def apply_enclitics(entries: list[Word], morphology: Morphology, level: str) -> None:
+    for entry in entries:
+        if any(block.kind == "V" for block in entry.blocks):
+            for form, tags in morphology.forms(entry.headword).items():
+                entry.forms.extend(enclitics.with_enclitics(entry.headword, form, tags, level))
+    print(f"[enclitics] {level}")
+
+
 # --- Stage 6: apostrophe elisions --------------------------------------------
 def elisions(tag: str) -> tuple[str, ...]:
     if tag.startswith("V"):
@@ -357,7 +373,7 @@ def write_tabfile(entries: list[Entry], path: pathlib.Path) -> None:
 
 
 # --- Main -----------------------------------------------------------------------
-def load_words(work: pathlib.Path) -> tuple[list[Word], Morphology]:
+def load_words(work: pathlib.Path, enclitic_level: str = "none") -> tuple[list[Word], Morphology]:
     """Stages 1-7: every word with its translations and lookup forms."""
     morphology = load_morphology(source_path(work, "softcatala"))
     entries = load_base(source_path(work, "freedict"))
@@ -366,13 +382,14 @@ def load_words(work: pathlib.Path) -> tuple[list[Word], Morphology]:
     label_genders(entries, morphology)
     apply_inflections(entries, morphology)
     apply_elisions(entries, morphology)
+    apply_enclitics(entries, morphology, enclitic_level)
     apply_accents(entries, morphology.words)
     drop_repeated_forms(entries)
     return entries, morphology
 
 
-def generate(work: pathlib.Path) -> list[Entry]:
-    entries, morphology = load_words(work)
+def generate(work: pathlib.Path, enclitic_level: str = "none") -> list[Entry]:
+    entries, morphology = load_words(work, enclitic_level)
     merged = merge.merge(entries, morphology.forms, merge.read_priority())
     print(f"[merge] {len(merged)} entries, {sum(len(e.forms) for e in merged)} forms")
     return merged
@@ -385,12 +402,18 @@ def main() -> None:
         "--kindling", type=pathlib.Path, help="path of the kindling-cli executable; omit it to skip stage 9"
     )
     ap.add_argument("--only", metavar="WORDS", help="comma-separated headwords: a small sample to try the compiler")
+    ap.add_argument(
+        "--enclitics",
+        choices=enclitics.LEVELS,
+        default="none",
+        help="also index verbs with one pronoun (fer-ho) or up to two (anar-se'n); off until tried on a Kindle",
+    )
     args = ap.parse_args()
 
     out_dir = args.work / "out"
-    name = f"v{VERSION}-sample" if args.only else f"v{VERSION}"
+    name = f"v{VERSION}" + ("" if args.enclitics == "none" else f"-{args.enclitics}") + ("-sample" if args.only else "")
     text = out_dir / f"catalan-spanish-{name}.txt"
-    entries = generate(args.work)
+    entries = generate(args.work, args.enclitics)
     if args.only:
         entries = [entry for entry in entries if entry.headword in args.only.split(",")]
     write_tabfile(entries, text)
