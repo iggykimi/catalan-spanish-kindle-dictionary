@@ -43,8 +43,16 @@ SOURCE_LANG, TARGET_LANG = "ca", "es"
 VOWELS = set("aeiouàáèéíìòóúüïAEIOUÀÁÈÉÍÌÒÓÚÜÏhH")
 VERB_ELISIONS = ["l'", "d'", "n'", "s'", "m'", "t'"]
 NOUN_ELISIONS = ["l'", "d'", "n'"]
-POS_LABEL = {"n": "nom", "adj": "adjectiu", "vblex": "verb", "vbmod": "verb",
-             "vbser": "verb", "vbhaver": "verb", "adv": "adverbi", "preadv": "adverbi"}
+POS_LABEL = {
+    "n": "nom",
+    "adj": "adjectiu",
+    "vblex": "verb",
+    "vbmod": "verb",
+    "vbser": "verb",
+    "vbhaver": "verb",
+    "adv": "adverbi",
+    "preadv": "adverbi",
+}
 CONTENT_POS = set(POS_LABEL)
 
 
@@ -95,9 +103,9 @@ def apply_inflections(entries: list[list], lemma_forms: dict[str, set[str]]) -> 
             continue
         exist = {f.lower() for f in [head] + variants}
         extra = sorted(
-            f for f in forms
-            if f.lower() != head.lower() and " " not in f and 1 < len(f) <= 25
-            and f.lower() not in exist
+            f
+            for f in forms
+            if f.lower() != head.lower() and " " not in f and 1 < len(f) <= 25 and f.lower() not in exist
         )[:400]
         if extra:
             ent[1] = variants + extra
@@ -184,12 +192,9 @@ def apply_accents(entries: list[list], soft_forms: set[str]) -> None:
 
 # --- Stage 6: manual supplement ----------------------------------------------
 SUPPLEMENT = [
-    ("hi", ["n'hi", "l'hi", "m'hi", "t'hi", "s'hi"],
-     ("pronom", "(locatiu) allí, ahí; hi ha: hay")),
-    ("ho", ["l'ho", "m'ho", "t'ho", "s'ho", "n'ho"],
-     ("pronom", "(neutre) lo; ho sé: lo sé")),
-    ("en", ["n'en", "l'en", "m'en", "t'en", "s'en"],
-     ("prep/pronom", "de, en; (pron.) de ello")),
+    ("hi", ["n'hi", "l'hi", "m'hi", "t'hi", "s'hi"], ("pronom", "(locatiu) allí, ahí; hi ha: hay")),
+    ("ho", ["l'ho", "m'ho", "t'ho", "s'ho", "n'ho"], ("pronom", "(neutre) lo; ho sé: lo sé")),
+    ("en", ["n'en", "l'en", "m'en", "t'en", "s'en"], ("prep/pronom", "de, en; (pron.) de ello")),
     ("se", ["se'n", "s'en"], ("pronom", "se (reflexivo); se'n va: se va")),
     ("es", [], ("pronom", "se (reflexivo)")),
     ("ben", [], ("adverbi", "bien, muy")),
@@ -232,7 +237,7 @@ def apply_supplement(entries: list[list], lemma_forms: dict[str, set[str]]) -> N
 
 # --- Stage 7: Apertium merge --------------------------------------------------
 def parse_apertium(metadix_text: str) -> list[tuple[str, list[str], str]]:
-    main = metadix_text[metadix_text.find('<section id="main"'):]
+    main = metadix_text[metadix_text.find('<section id="main"') :]
     pair_re = re.compile(r"<p>\s*<l>(.*?)</l>\s*<r>(.*?)</r>\s*</p>", re.S)
     par_re = re.compile(r'<par n="[^"]*"\s*/?>')
     tag_re = re.compile(r'<s n="([^"]+)"')
@@ -292,8 +297,18 @@ def run_pyglossary(src: pathlib.Path, dst_dir: pathlib.Path) -> pathlib.Path:
     if not pygl:
         sys.exit("pyglossary not found on PATH (pip install pyglossary)")
     subprocess.run(
-        [pygl, str(src), str(dst_dir), "--read-format=Tabfile", "--write-format=Mobi",
-         "--source-lang", SOURCE_LANG, "--target-lang", TARGET_LANG, "--no-interactive"],
+        [
+            pygl,
+            str(src),
+            str(dst_dir),
+            "--read-format=Tabfile",
+            "--write-format=Mobi",
+            "--source-lang",
+            SOURCE_LANG,
+            "--target-lang",
+            TARGET_LANG,
+            "--no-interactive",
+        ],
         check=True,
     )
     return dst_dir / "OEBPS"
@@ -302,8 +317,7 @@ def run_pyglossary(src: pathlib.Path, dst_dir: pathlib.Path) -> pathlib.Path:
 def patch_opf(oebps: pathlib.Path) -> None:
     opf = oebps / "content.opf"
     txt = opf.read_text(encoding="utf-8")
-    txt = re.sub(r"<dc:Title>.*?</dc:Title>",
-                 f"<dc:Title>{DICT_TITLE}</dc:Title>", txt, flags=re.S)
+    txt = re.sub(r"<dc:Title>.*?</dc:Title>", f"<dc:Title>{DICT_TITLE}</dc:Title>", txt, flags=re.S)
     opf.write_text(txt, encoding="utf-8")
 
 
@@ -315,10 +329,10 @@ def run_kindlegen(oebps: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
             f"{KINDLEGEN}"
         )
     proc = subprocess.run(
-        [str(KINDLEGEN), str(oebps / "content.opf"), "-gen_ff_mobi7",
-         "-dont_append_source", "-o", out.name],
+        [str(KINDLEGEN), str(oebps / "content.opf"), "-gen_ff_mobi7", "-dont_append_source", "-o", out.name],
         cwd=str(oebps.parent),
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     # kindlegen exits 1 when it compiles with warnings; only fail if no output
     if proc.returncode not in (0, 1):
@@ -338,14 +352,14 @@ def run_kindlegen(oebps: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
 def verify_mobi(path: pathlib.Path) -> dict[str, str]:
     data = path.read_bytes()
     exth_off = next(m.start() for m in re.finditer(b"EXTH", data))
-    count = struct.unpack(">I", data[exth_off + 8:exth_off + 12])[0]
+    count = struct.unpack(">I", data[exth_off + 8 : exth_off + 12])[0]
     off = exth_off + 12
     fields: dict[int, str] = {}
     for _ in range(count):
-        rtype = struct.unpack(">I", data[off:off + 4])[0]
-        rlen = struct.unpack(">I", data[off + 4:off + 8])[0]
+        rtype = struct.unpack(">I", data[off : off + 4])[0]
+        rlen = struct.unpack(">I", data[off + 4 : off + 8])[0]
         if rtype in (105, 110, 524, 531, 532):
-            fields[rtype] = data[off + 8:off + rlen].decode("utf-8", "ignore")[:20]
+            fields[rtype] = data[off + 8 : off + rlen].decode("utf-8", "ignore")[:20]
         off += rlen
     assert fields.get(110) == "REF008000", "missing dictionary flag REF008000"
     assert fields.get(524) == SOURCE_LANG and fields.get(532) == TARGET_LANG, "wrong languages"
@@ -361,6 +375,7 @@ def stage(name):
     def deco(fn):
         STAGES[name] = fn
         return fn
+
     return deco
 
 
