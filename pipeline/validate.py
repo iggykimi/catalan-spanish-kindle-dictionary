@@ -22,7 +22,8 @@ import mobi
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTROL_WORDS = HERE / "data" / "control_words.tsv"
-EXTH_SUBJECT, EXTH_SUBJECT_CODE, EXTH_LANGUAGE_IN, EXTH_LANGUAGE_OUT = 105, 110, 531, 532
+# 110, the BISAC code of the category in shops, is not checked: kindling 0.46.4 does not write it
+EXTH_SUBJECT, EXTH_LANGUAGE_IN, EXTH_LANGUAGE_OUT = 105, 531, 532
 
 
 @dataclass
@@ -96,7 +97,6 @@ def check_control_words(dictionary: mobi.Dictionary, words: list[tuple[str, str]
 def check_metadata(dictionary: mobi.Dictionary) -> list[str]:
     wanted = {
         EXTH_SUBJECT: b"Dictionaries",
-        EXTH_SUBJECT_CODE: b"REF008000",
         EXTH_LANGUAGE_IN: b"ca",
         EXTH_LANGUAGE_OUT: b"es",
     }

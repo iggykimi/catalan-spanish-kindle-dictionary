@@ -62,3 +62,9 @@ def test_homographs_are_told_apart_by_their_text():
     assert validate.compare(dictionary_of(verb, noun), [noun, verb]).ok
     swapped = dictionary_of(mobi.Entry("haver", ["ha"], "haberes"), mobi.Entry("haver", ["havers"], "haber"))
     assert validate.compare(swapped, [noun, verb]).forms_lost == 2
+
+
+def test_the_metadata_that_make_it_a_dictionary_are_required():
+    written_by_kindling = {105: [b"Dictionaries"], 531: [b"ca"], 532: [b"es"]}
+    assert validate.check_metadata(mobi.Dictionary("t", written_by_kindling, [])) == []
+    assert len(validate.check_metadata(mobi.Dictionary("t", {105: [b"Dictionaries"], 531: [b"es"]}, []))) == 2

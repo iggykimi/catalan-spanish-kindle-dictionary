@@ -30,9 +30,9 @@ Además de cobertura, cada build verifica programáticamente:
 
 1. Cabecera Palm `BOOK/MOBI`.
 2. Registro EXTH presente con:
-   - `110 = REF008000` (clasificación diccionario BISG)
    - `105 = Dictionaries`
-   - `524/531 = ca`, `532 = es` (idiomas in/out del diccionario)
+   - `531 = ca`, `532 = es` (idiomas in/out del diccionario)
+   - `110 = REF008000` (categoría en tiendas) solo estaba en la v1.0.0: kindling 0.46.4 no lo escribe y no se exige
 3. Presencia de `<idx:iform>` en el contenido compilado (muestreo de variantes conocidas: `vaig → anar`, `l'amic → amic`).
 4. SHA-256 del artefacto final registrado en el release.
 

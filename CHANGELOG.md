@@ -30,7 +30,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 ### Cambiado
 - La entrada empieza por la categoría y el género, abreviados en español (*v.*, *m.*, *adj.*, *n. pr.*), y la traducción; la definición en catalán va debajo, en pequeño. Se quitan la transcripción fonética y los restos de marcas de Wikcionario.
 - El pipeline funciona desde un clon limpio, sin rutas fijas, y da siempre el mismo resultado.
-- El pipeline escribe él mismo el libro, sin pyglossary, y está preparado para compilarlo con kindling en lugar de KindleGen, que descartaba las formas de los verbos más conjugados. La compilación con kindling está pendiente de verificar.
+- El pipeline escribe él mismo el libro, sin pyglossary, y está preparado para compilarlo con kindling en lugar de KindleGen, que descartaba las formas de los verbos más conjugados. La compilación se verificó el 31-12-2026 en el commit `8453f41`, sin formas perdidas; falta probarla en un Kindle real.
 - FreeDict cat-spa pasa de la edición 2025.11.23 a la 2026.12.07, ahora bajo CC BY-SA 4.0, y la morfología de Softcatalà a la versión de diciembre de 2026.
 
 ## [1.0.0] - 2026-08-25
