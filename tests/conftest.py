@@ -9,13 +9,17 @@ from fetch import source_path
 METADIX = '<dictionary><section id="main" type="standard">{}</section></dictionary>'
 
 
-def freedict_archive(entries: list[tuple[str, str, str]]) -> bytes:
-    """A TEI source archive with the layout FreeDict publishes."""
-    body = "".join(
-        f"<entry><form><orth>{head}</orth></form><gramGrp><pos>{pos}</pos></gramGrp>"
-        f'<sense><cit type="trans"><quote>{spanish}</quote></cit></sense></entry>'
-        for head, pos, spanish in entries
-    )
+def freedict_archive(entries: list[tuple[str, str, str | list]]) -> bytes:
+    """A TEI source archive with the layout FreeDict publishes. A word comes with its
+    translation, or with a list of senses: (translations, definitions)."""
+    body = ""
+    for head, pos, meaning in entries:
+        body += f"<entry><form><orth>{head}</orth></form><gramGrp><pos>{pos}</pos></gramGrp>"
+        for translations, definitions in [([meaning], [])] if isinstance(meaning, str) else meaning:
+            quotes = "".join(f"<quote>{word}</quote>" for word in translations)
+            nested = "".join(f"<sense><def>{sentence}</def></sense>" for sentence in definitions)
+            body += f'<sense><cit type="trans">{quotes}</cit>{nested}</sense>'
+        body += "</entry>"
     tei = f'<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body>{body}</body></text></TEI>'.encode()
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:xz") as tar:

@@ -151,9 +151,9 @@ def print_homographs(lookup: Lookup, words: list[tuple[str, str, str]], top: int
     shown = 0
     for word, counts in sorted(analyses.items(), key=lambda item: -item[1].total()):
         for entry in lookup.opened(word)[:1]:
-            if len(entry.lemmas()) > 1 or entry.body.count('class="grammar"') > 1:
+            if len(entry.lemmas()) > 1 or entry.body.count("<i>") > 1:
                 seen = " ".join(f"{name}={n}" for name, n in counts.most_common(4))
-                print(f"{word}\t{seen}\t{mobi.plain_text(re.sub(r'/[^<]*/', '', entry.body))[:90]}")
+                print(f"{word}\t{seen}\t{mobi.plain_text(entry.body)[:90]}")
                 shown += 1
         if shown == top:
             return

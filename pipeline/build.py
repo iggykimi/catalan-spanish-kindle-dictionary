@@ -36,7 +36,7 @@ import book
 import merge
 import validate
 from fetch import DEFAULT_WORK, source_path
-from merge import Block, Word
+from merge import Block, Sense, Word
 from mobi import Entry
 
 VERSION = "1.1.0-dev"
@@ -48,46 +48,79 @@ SINGULAR_ELISIONS = ("l'", "d'")
 # n'Antoni (personal article) and, in old prose, n'el, n'aquell (en el, en aquell)
 NAME_ELISIONS = ("l'", "d'", "n'")
 PLURAL_ELISIONS = ("d'",)
-# Apertium part of speech -> (how it is shown, first letter of its Softcatalà tag)
-APERTIUM_POS = {
-    "n": ("nom", "N"),
-    "adj": ("adjectiu", "A"),
-    "vblex": ("verb", "V"),
-    "vbmod": ("verb", "V"),
-    "vbser": ("verb", "V"),
-    "vbhaver": ("verb", "V"),
-    "adv": ("adverbi", "R"),
-    "preadv": ("adverbi", "R"),
-    "prn": ("pronom", "P"),
-    "rel": ("pronom relatiu", "P"),
-    "det": ("determinant", "D"),
-    "num": ("numeral", "D"),
-    "pr": ("preposició", "S"),
-    "cnjadv": ("conjunció", "C"),
-    "cnjcoo": ("conjunció", "C"),
-    "cnjsub": ("conjunció", "C"),
-    "ij": ("interjecció", "I"),
+# Label shown in an entry -> first letter of the Softcatalà tag it corresponds to.
+# Affixes, acronyms and phrases have none: they never inflect and go last in an entry.
+KIND_OF_LABEL = {
+    "v.": "V",
+    "n.": "N",
+    "m.": "N",
+    "f.": "N",
+    "m. y f.": "N",
+    "n. pr.": "N",
+    "adj.": "A",
+    "adv.": "R",
+    "loc. adv.": "R",
+    "pron.": "P",
+    "pron. rel.": "P",
+    "det.": "D",
+    "art.": "D",
+    "num.": "D",
+    "prep.": "S",
+    "contr.": "S",
+    "conj.": "C",
+    "interj.": "I",
+    "suf.": "",
+    "pref.": "",
+    "abr.": "",
+    "sigla": "",
+    "loc.": "",
+    "prov.": "",
 }
-# The same for FreeDict; what is not listed is shown as it comes
-FREEDICT_POS = {
-    "n": ("noun", "N"),
-    "pn": ("proper noun", "N"),
-    "v": ("verb", "V"),
-    "adj": ("adjective", "A"),
-    "adv": ("adverb", "R"),
-    "pronoun": ("pronoun", "P"),
-    "number": ("number", "D"),
-    "article": ("article", "D"),
-    "preposition": ("preposition", "S"),
-    "conjunction": ("conjunction", "C"),
-    "contraction": ("contraction", "S"),
-    "Interjection": ("interjection", "I"),
+APERTIUM_LABEL = {
+    "n": "n.",
+    "adj": "adj.",
+    "vblex": "v.",
+    "vbmod": "v.",
+    "vbser": "v.",
+    "vbhaver": "v.",
+    "adv": "adv.",
+    "preadv": "adv.",
+    "prn": "pron.",
+    "rel": "pron. rel.",
+    "det": "det.",
+    "num": "num.",
+    "pr": "prep.",
+    "cnjadv": "conj.",
+    "cnjcoo": "conj.",
+    "cnjsub": "conj.",
+    "ij": "interj.",
 }
-FREEDICT_GENDER = {"masc": "male", "fem": "female", "neut": "neuter"}
+FREEDICT_LABEL = {
+    "n": "n.",
+    "pn": "n. pr.",
+    "v": "v.",
+    "adj": "adj.",
+    "adv": "adv.",
+    "pronoun": "pron.",
+    "number": "num.",
+    "article": "art.",
+    "preposition": "prep.",
+    "conjunction": "conj.",
+    "contraction": "contr.",
+    "Interjection": "interj.",
+    "suffix": "suf.",
+    "prefix": "pref.",
+    "abbreviation": "abr.",
+    "acronym": "sigla",
+    "idiom": "loc.",
+    "proverb": "prov.",
+    "": "n.",  # one entry, which only declares its gender
+}
+GENDER_LABEL = {"masc": "m.", "fem": "f.", "neut": "m. y f."}  # "neut" marks the nouns for both
 
 
-def plain_block(kind: str, grammar: str, glosses: list[str]) -> Block:
-    return Block(kind, grammar, f"<div>{', '.join(glosses)}</div>", glosses)
+def simple_block(label: str, glosses: list[str]) -> Block:
+    return Block(KIND_OF_LABEL[label], label, [Sense(glosses)])
 
 
 # --- Stage 1: morphology -----------------------------------------------------
@@ -127,80 +160,78 @@ def load_base(path: pathlib.Path) -> list[Word]:
     words = []
     for entry in root.iter(f"{tei}entry"):
         pos, gender = entry.findtext(f".//{tei}pos", ""), entry.findtext(f".//{tei}gen", "")
-        shown, kind = FREEDICT_POS.get(pos, (pos, ""))
+        label = FREEDICT_LABEL[pos]
+        if label == "n.":
+            label = GENDER_LABEL.get(gender, label)
+        headword = entry.findtext(f".//{tei}orth")
         senses = [
-            (
-                [html.escape(quote.text, quote=False) for quote in sense.iterfind(f"{tei}cit/{tei}quote")],
-                [html.escape(definition.text, quote=False) for definition in sense.iter(f"{tei}def")],
+            Sense(
+                list(dict.fromkeys(escape(quote.text) for quote in sense.iterfind(f"{tei}cit/{tei}quote"))),
+                [clean_definition(headword, definition.text) for definition in sense.iter(f"{tei}def")],
             )
             for sense in entry.iterfind(f"{tei}sense")
         ]
-        block = Block(
-            kind,
-            ", ".join(filter(None, (shown, FREEDICT_GENDER.get(gender, gender)))),
-            render_senses(senses),
-            [translation for translations, _ in senses for translation in translations],
-            ", ".join(html.escape(pron.text, quote=False) for pron in entry.iter(f"{tei}pron")),
-        )
-        words.append(Word(entry.findtext(f".//{tei}orth"), [], [block]))
+        words.append(Word(headword, [], [Block(KIND_OF_LABEL[label], label, join_repeated(senses))]))
     print(f"[base] {len(words)} entries")
     return words
 
 
-def render_senses(senses: list[tuple[list[str], list[str]]]) -> str:
-    """Translations first, then the Catalan definitions that tell the senses apart."""
+def escape(text: str) -> str:
+    return html.escape(text, quote=False)
 
-    def lines(texts: list[str]) -> str:
-        if len(texts) < 2:
-            return "".join(f"<div>{text}</div>" for text in texts)
-        return "<ol>" + "".join(f"<li>{text}</li>" for text in texts) + "</ol>"
 
-    rendered = [lines(translations) + lines(definitions) for translations, definitions in senses]
-    return rendered[0] if len(rendered) == 1 else "<ol>" + "".join(f"<li>{sense}</li>" for sense in rendered) + "</ol>"
+def clean_definition(headword: str, text: str) -> str:
+    """Without Wiktionary leftovers: `Canadà [1] (estat)` only says `estat`."""
+    text = " ".join(re.sub(r"\[[\d,-]+\]|\[\[|\]\]", " ", text).split())
+    if text.startswith(f"{headword} (") and text.endswith(")"):
+        text = text[len(headword) + 2 : -1]
+    return escape(text)
+
+
+def join_repeated(senses: list[Sense]) -> list[Sense]:
+    """Senses with the same translations become one, with all their definitions."""
+    joined: dict[tuple[str, ...], Sense] = {}
+    for sense in senses:
+        same = joined.setdefault(tuple(sense.glosses), Sense(sense.glosses))
+        same.definitions += [text for text in sense.definitions if text not in same.definitions]
+    return list(joined.values())
 
 
 # --- Stage 3: manual supplement ----------------------------------------------
 SUPPLEMENT = [
-    ("hi", ["n'hi", "l'hi", "m'hi", "t'hi", "s'hi"], ("pronom", "(locatiu) allí, ahí; hi ha: hay")),
-    ("ho", ["l'ho", "m'ho", "t'ho", "s'ho", "n'ho"], ("pronom", "(neutre) lo; ho sé: lo sé")),
-    ("en", ["n'en", "l'en", "m'en", "t'en", "s'en"], ("prep/pronom", "de, en; (pron.) de ello")),
-    ("se", ["se'n", "s'en"], ("pronom", "se (reflexivo); se'n va: se va")),
-    ("es", [], ("pronom", "se (reflexivo)")),
-    ("ben", [], ("adverbi", "bien, muy")),
-    ("prop", [], ("adverbi", "cerca; de prop: de cerca")),
-    ("sobte", [], ("locució adverbial", "de sobte: de repente")),
-    ("dintre", ["endintre"], ("adverbi", "dentro")),
-    ("enmig", [], ("adverbi", "en medio (de)")),
-    ("mas", ["masos", "masia", "masies"], ("nom masculí", "masía, casa de campo catalana")),
-    ("del", [], ("contracció", "de + el")),
-    ("dels", [], ("contracció", "de + els")),
-    ("al", [], ("contracció", "a + el")),
-    ("als", [], ("contracció", "a + els")),
-    ("pel", [], ("contracció", "per + el")),
-    ("pels", [], ("contracció", "per + els")),
-    ("cal", [], ("verb", "hay que (cal fer: hay que hacer); ca l'Joan: casa de Joan")),
-    ("lo", ["los"], ("article/pronom", "artículo masculino arcaico/regional; neutro: lo més")),
+    ("hi", ["n'hi", "l'hi", "m'hi", "t'hi", "s'hi"], "pron.", "allí, ahí; hi ha: hay"),
+    ("ho", ["l'ho", "m'ho", "t'ho", "s'ho", "n'ho"], "pron.", "lo; ho sé: lo sé"),
+    ("en", ["n'en", "l'en", "m'en", "t'en", "s'en"], "pron.", "de ello"),
+    ("se", ["se'n", "s'en"], "pron.", "se; se'n va: se va"),
+    ("es", [], "pron.", "se"),
+    ("ben", [], "adv.", "bien, muy"),
+    ("prop", [], "adv.", "cerca; de prop: de cerca"),
+    ("sobte", [], "loc. adv.", "de sobte: de repente"),
+    ("dintre", ["endintre"], "adv.", "dentro"),
+    ("enmig", [], "adv.", "en medio (de)"),
+    ("mas", ["masos", "masia", "masies"], "m.", "masía, casa de campo catalana"),
+    ("del", [], "contr.", "del"),
+    ("dels", [], "contr.", "de los"),
+    ("al", [], "contr.", "al"),
+    ("als", [], "contr.", "a los"),
+    ("pel", [], "contr.", "por el"),
+    ("pels", [], "contr.", "por los"),
+    ("cal", [], "v.", "hay que (cal fer: hay que hacer); a cal Joan: en casa de Joan"),
+    ("lo", ["los"], "art.", "el (antiguo o regional); lo més: lo más"),
+    ("buscar", [], "v.", "buscar"),
+    ("exclamar", [], "v.", "exclamar"),
+    ("toro", [], "m.", "toro"),
+    ("mirallet", [], "m.", "espejito"),
 ]
-
-GAP_LEMMAS = {
-    "buscar": ("verb", "buscar"),
-    "exclamar": ("verb", "exclamar, decir con exclamación"),
-    "toro": ("nom masculí", "toro"),
-    "mirallet": ("nom masculí", "espejito (diminutivo de mirall)"),
-}
 
 
 def apply_supplement(entries: list[Word]) -> None:
     by_head = {entry.headword.lower(): entry for entry in reversed(entries)}
-    kinds = {"verb": "V", "nom masculí": "N", "pronom": "P", "contracció": "S", "article/pronom": "D"}
-    for head, variants, (tag, gloss) in SUPPLEMENT:
+    for head, variants, label, gloss in SUPPLEMENT:
         if head in by_head:
             by_head[head].forms.extend(variants)
         else:
-            entries.append(Word(head, list(variants), [plain_block(kinds.get(tag, "R"), tag, [gloss])]))
-    for lemma, (tag, gloss) in GAP_LEMMAS.items():
-        if lemma not in by_head:
-            entries.append(Word(lemma, [], [plain_block(kinds[tag], tag, [gloss])]))
+            entries.append(Word(head, list(variants), [simple_block(label, [gloss])]))
     print(f"[supplement] total entries now {len(entries)}")
 
 
@@ -227,10 +258,10 @@ def apply_apertium(entries: list[Word], path: pathlib.Path, words: set[str]) -> 
     print("[apertium] parsing", path.name)
     heads = {entry.headword.lower() for entry in entries}
     # word -> label -> translations, each marked as valid from Catalan or not
-    found: dict[str, dict[tuple[str, str], dict[str, bool]]] = {}
+    found: dict[str, dict[str, dict[str, bool]]] = {}
     for catalan, tags, spanish, from_catalan in parse_apertium(path.read_text(encoding="utf-8")):
         word = catalan.lower()
-        label = next((APERTIUM_POS[tag] for tag in tags if tag in APERTIUM_POS), None)
+        label = next((APERTIUM_LABEL[tag] for tag in tags if tag in APERTIUM_LABEL), None)
         if not label or "np" in tags or "top" in tags or word in heads:
             continue
         if " " in word or len(word) < 2 or word not in words:
@@ -243,12 +274,23 @@ def apply_apertium(entries: list[Word], path: pathlib.Path, words: set[str]) -> 
         has_valid = any(valid for translations in by_label.values() for valid in translations.values())
         if not has_valid:
             only_from_spanish.append(word)
-        for (label, kind), translations in by_label.items():
+        for label, translations in by_label.items():
             shown = [spanish for spanish, valid in translations.items() if valid or not has_valid]
             if shown:
-                entries.append(Word(word, [], [plain_block(kind, label, shown)]))
+                entries.append(Word(word, [], [simple_block(label, shown)]))
     print(f"[apertium] {len(found)} new words")
     print(f"[apertium] {len(only_from_spanish)} only have a Spanish->Catalan pair: {', '.join(only_from_spanish)}")
+
+
+def label_genders(entries: list[Word], morphology: Morphology) -> None:
+    """Nouns whose source gives no gender take it from Softcatalà."""
+    for entry in entries:
+        tags = morphology.forms(entry.headword).get(entry.headword, set())
+        genders = {tag[2] for tag in tags if tag.startswith("NC")}
+        label = {"M": "m.", "F": "f."}.get("".join(genders), "m. y f." if genders else "n.")
+        for block in entry.blocks:
+            if block.label == "n.":
+                block.label = label
 
 
 # --- Stage 5: inflection variants -------------------------------------------
@@ -321,6 +363,7 @@ def load_words(work: pathlib.Path) -> tuple[list[Word], Morphology]:
     entries = load_base(source_path(work, "freedict"))
     apply_supplement(entries)
     apply_apertium(entries, source_path(work, "apertium"), morphology.words)
+    label_genders(entries, morphology)
     apply_inflections(entries, morphology)
     apply_elisions(entries, morphology)
     apply_accents(entries, morphology.words)

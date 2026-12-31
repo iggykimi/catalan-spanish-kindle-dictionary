@@ -22,14 +22,18 @@ MAX_REFERENCE_GLOSSES = 5
 
 
 @dataclass
+class Sense:
+    glosses: list[str]  # Spanish
+    definitions: list[str] = field(default_factory=list)  # Catalan
+
+
+@dataclass
 class Block:
     """One part of speech of one word."""
 
     kind: str  # first letter of the Softcatalà tag: V, N, A...
-    grammar: str
-    body: str
-    glosses: list[str]
-    pronunciation: str = ""
+    label: str  # the same as the reader sees it: v., m., adj...
+    senses: list[Sense]
     title: str = ""  # set when the word is not spelled like the headword of its entry
 
 
@@ -143,22 +147,25 @@ def _reference(word: Word, form: str, tags_of: TagsOf) -> Block:
     """`forma de anar: ir, andar`, with the meanings of the right part of speech."""
     kinds = {tag[0] for spelled, tags in tags_of(word.headword).items() if spelled.lower() == form for tag in tags}
     blocks = [block for block in word.blocks if block.kind in kinds] or word.blocks
-    glosses = list(dict.fromkeys(gloss for block in blocks for gloss in block.glosses))[:MAX_REFERENCE_GLOSSES]
+    glosses = list(dict.fromkeys(gloss for block in blocks for sense in block.senses for gloss in sense.glosses))[
+        :MAX_REFERENCE_GLOSSES
+    ]
     kind = "V" if kinds == {"V"} else ""
-    return Block(kind, "", f"<div>forma de <b>{word.headword}</b>: {', '.join(glosses)}</div>", glosses)
+    return Block(kind, f"forma de <b>{word.headword}</b>:", [Sense(glosses)])
 
 
 def _render(blocks: list[Block]) -> str:
-    html, pronunciation = "", ""
+    """Label and translation on the first line; the Catalan definition below, smaller."""
+    html = ""
     for block in blocks:
         if block.title:
             html += f"<div><b>{block.title}</b></div>"
-        if block.pronunciation and block.pronunciation != pronunciation:
-            pronunciation = block.pronunciation
-            html += f"<div>{pronunciation}</div>"
-        if block.grammar:
-            html += f'<div><font class="grammar" color="green">{block.grammar}</font></div>'
-        html += block.body
+        for number, sense in enumerate(block.senses, 1):
+            label = f"<i>{block.label}</i> " if number == 1 else ""
+            count = f"{number}. " if len(block.senses) > 1 else ""
+            html += f"<div>{label}{count}{', '.join(sense.glosses)}</div>"
+            if sense.definitions:
+                html += f"<div><small>{'; '.join(sense.definitions)}</small></div>"
     return html
 
 
